@@ -1,3 +1,5 @@
+import {region} from './regions.js';
+import {bay} from './bay.js';
 import {atmosphere} from './atmosphere.js';
 import * as T from './three.lib.js';
 const V=T.Vector3,clamp=x=>Math.min(1,Math.max(0,x)),span=36000;
@@ -25,19 +27,30 @@ function terrain(u,v,h,s){
  const base=Math.pow(falloff,1.43);
  return h*((.58+ridges*1.18)*base-.099+(.5-noise(u*5,v*5+s))*.14);
 }
-function forestFactory(low){
- const crown=T.mergeGeometries([
+function forestFactory(low,map){
+ const crown=T.mergeGeometries(map===3||map===1?[
+  new T.SphereGeometry(.53,5,4).scale(1,.68,1).translate(0,.72,0),
+  new T.CylinderGeometry(.04,.077,.76,4,1,true).translate(0,.34,0)
+ ]:[
   new T.ConeGeometry(.28,.64,5,1,true).translate(0,.45,0),
   new T.ConeGeometry(.211,.64,5,1,true).translate(0,.68,0),
   new T.CylinderGeometry(.031,.052,.43,4,1,true).translate(0,.105,0)
  ]);
  const leaves=new T.MeshLambertMaterial({side:T.DoubleSide});
+ // Approximate light transmitted through backlit foliage.
+ leaves.onBeforeCompile=shader=>{
+  shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+   vec3 lightDir=normalize(mat3(viewMatrix)*vec3(.44,.24,-.93));
+   float thin=pow(max(0.,dot(-normalize(vViewPosition),lightDir)),4.)*max(0.,-dot(lightDir,normal));
+   outgoingLight+=diffuseColor.rgb*vec3(1.5,1.32,.55)*thin;
+   #include <opaque_fragment>`);
+ };
  const matrix=new T.Matrix4(),shade=new T.Color();
  let state=841;
  const random=()=>{state=state*16807%2147483647;return state/2147483647};
  return ({m,rx,rz,N,vert})=>{
   const trees=[],normal=m.geometry.attributes.normal;
-  const trials=Math.floor(Math.min(low?3600:8800,rx*rz/(low?780:395)));
+  const trials=Math.floor(Math.min(low?2400:6600,rx*rz/(low?780:395)));
   // Barycentric placement on the two actual rendered triangles within each terrain cell.
   for(let i=0;i<trials;i++){
    const cx=random()*N,cz=random()*N;
@@ -47,13 +60,13 @@ function forestFactory(low){
    let x=cx+(random()-.5)*N*36/rx,z=cz+(random()-.5)*N*36/rz;
    if(x<0||z<0||x>=N||z>=N)continue;
    const a=x%1,b=z%1,k=Math.floor(x)+Math.floor(z)*(N+1);
-   if(normal.getY(k)<.69)continue;
+   if(normal.getY(k)<(map===3?.43:.69))continue;
    const p=vert.getY(k+1),q=vert.getY(k+N+1);
    const y=a+b<1?vert.getY(k)*(1-a-b)+p*a+q*b:vert.getY(k+N+2)*(a+b-1)+p*(1-b)+q*(1-a);
-   if(y<18||y>860)continue;
+   if(y<12||y>(map===3?1600:860))continue;
    x=(2*x/N-1)*rx;z=(2*z/N-1)*rz;
-   if(noise(x*.0038+13,z*.0049)<.34+y*.00031)continue;
-   trees.push(x,y-1,z,11+random()*21);
+   if(map!==3&&noise(x*.0038+13,z*.0049)<.34+y*.00031)continue;
+   trees.push(x,y-1,z,(11+random()*21)*(map===3?1.95:1));
    }
   }
   if(!trees.length)return null;
@@ -63,6 +76,8 @@ function forestFactory(low){
    matrix.makeScale(width,h,width);matrix.setPosition(trees[j],trees[j+1],trees[j+2]);
    grove.setMatrixAt(j/4,matrix);
    shade.setRGB(.021+random()*.032,.058+random()*.08,.043+random()*.027);
+   if(map===3)shade.setRGB(.02+random()*.11,.12+random()*.15,.035);
+   if(map===1)shade.setRGB(.12+random()*.25,.035,.32+random()*.32);
    grove.setColorAt(j/4,shade);
   }
   m.add(grove);return grove;
@@ -77,26 +92,43 @@ void main(){
 const base=`
 varying vec3 wp;
 uniform vec3 sun;
-uniform float time;
+uniform float time,dusk,biome;
 uniform sampler2D tex;
 float n(vec2 p){return texture2D(tex,p/256.).r;}
 vec3 horizon(vec3 d){
- return mix(vec3(.69,.79,.86),vec3(1.,.765,.53),pow(max(0.,dot(sun,d)),4.));
+ if(biome>1.5)return mix(vec3(.59,.84,.89),vec3(1.,.86,.67),pow(max(0.,dot(sun,d)),5.));
+ if(biome>.5)return mix(vec3(.25,.49,.72),vec3(.99,.39,.68),pow(max(0.,dot(sun,d)),4.));
+ return mix(mix(vec3(.57,.49,.74),vec3(1.,.54,.41),pow(max(0.,dot(sun,d)),3.)),vec3(.17,.125,.39)+vec3(.51,.1,.23)*pow(max(0.,dot(sun,d)),4.),dusk);
 }`;
 const skyShader=base+`
 void main(){
  vec3 d=normalize(wp-cameraPosition);
  float s=max(0.,dot(d,sun));
  float y=max(.0,d.y);
- vec3 col=mix(horizon(d), vec3(.09,.29,.52),1.-exp(-4.3*y));
+ vec3 col=mix(horizon(d), mix(vec3(.055,.107,.35),vec3(.022,.024,.108),dusk),1.-exp(-3.45*y));
+ if(biome>1.5)col=mix(horizon(d),vec3(.045,.32,.62),1.-exp(-3.9*y));
+ if(biome>.5&&biome<1.5){
+  vec3 axis=normalize(vec3(-.42,.32,-1.));
+  vec3 q=d-axis;
+  float disc=length(q)/.175;
+  vec2 tilt=mat2(.91,-.42,.42,.91)*q.xy;
+  float ann=length(tilt*vec2(1.,4.7));
+  float rings=(1.-smoothstep(.057,.059,abs(ann-.275)))*(.44+.38*sin(ann*350.));
+  vec3 gas=mix(vec3(.36,.19,.62),vec3(1.,.7,.89),.6+.24*sin(tilt.y*74.+n(tilt*14.)*3.)+.08*cos(tilt.y*285.));
+  col=mix(col,gas*(.78+q.x),1.-smoothstep(.988,1.,disc));
+  if(disc>1.||tilt.y<0.)col=mix(col,vec3(.89,.65,.97),rings);
+  col+=vec3(.24,.17,.36)*exp(-abs(disc-1.)*12.);
+ }
  vec2 p=d.xz*2.2/(y+.045)+time*.007;
  float cloud=n(p)*.5+n(p*2.5)*.25+n(p*6.)*.13+n(p*13.)*.075+n(p*30.)*.045;
  float light=smoothstep(.51,.74,cloud);
- col=mix(col,mix(vec3(.99,.975,.91),vec3(.59,.68,.78),light)+vec3(.28,.09,.01)*s*s,smoothstep(.48,.7,cloud)*smoothstep(.015,.17,y)*.43);
+ col=mix(col,mix(vec3(.99,.975,.91),vec3(.59,.68,.78),light)*mix(vec3(1.,.73,.8),vec3(.52,.35,.61),dusk)+vec3(.28,.09,.01)*s*s,smoothstep(.48,.7,cloud)*smoothstep(.015,.17,y)*.43);
  col+=vec3(.29,.16,.063)*pow(s,21.)+vec3(.59,.39,.23)*pow(s,410.)+vec3(1.)*smoothstep(.99967,.99986,s);
  gl_FragColor=vec4(col,1.);
 }`;
 const seaShader=base+`
+uniform sampler2D harbor;
+uniform vec2 viewSize;
 float swell(vec2 p,vec2 wind,float k,float amplitude,inout vec2 slope){
  float phase=dot(p,wind)*k-time*sqrt(9.81*k);
  // Attenuate short waves before they fall below the pixel footprint.
@@ -134,7 +166,15 @@ void main(){
  float foam=smoothstep(1.08,1.94,wave+(.5-n(chop*.41))*.94)*smoothstep(.46,.79,n(chop));
  col=mix(col,vec3(.84,.94,.98),foam*(1.-smoothstep(400.,3400.,dist)));
  col+=vec3(1.,.68,.35)*(.23*pow(light,15.)+.47*pow(light,130.)+2.8*pow(light,1250.));
- gl_FragColor=vec4(mix(col,horizon(d),smoothstep(550.,15700.,dist)),1.);
+ vec2 uv=gl_FragCoord.xy/viewSize;
+ vec2 bend=slope*vec2(.061,.194);
+ vec3 reflected=texture2D(harbor,clamp(uv+bend,.001,.999)).rgb;
+ col*=mix(vec3(.74,.83,1.),vec3(.28,.3,.68),dusk);
+ if(biome>1.5)col=mix(col,biome>2.5?vec3(.047,.49,.39):vec3(.016,.32,.52),.29);
+ if(biome>.5&&biome<1.5)col+=vec3(.075,.035,.22);
+ float mask=smoothstep(.008,.045,dot(reflected,vec3(1.)));
+ col=mix(col,reflected*vec3(.91,.87,.99),mask*(.54+.34*fresnel));
+ gl_FragColor=vec4(mix(col,horizon(d),smoothstep(1550.,15700.,dist)),1.);
 }`;
 function cloudTexture(){
  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
@@ -147,38 +187,65 @@ function cloudTexture(){
  }
  ctx.putImageData(img,0,0);return new T.CanvasTexture(canvas);
 }
-export function makeWorld(scene,low,gpu=true){
+export function makeWorld(scene,low,gpu=true,map=0){
+ seed=1301+map*35;
  const sun=new V(.49,.276,-.93).normalize();
  const key=new T.DirectionalLight(0xffdfb1,2.65);key.position.copy(sun);
  scene.add(key,new T.HemisphereLight(0xe5f3ff,0x6689ae,1.78));
- scene.fog=new T.FogExp2(0xb1cce1,.000117);
+ scene.fog=new T.FogExp2(0xb997be,.000138);
  const tex=new T.DataTexture(field,256,256,T.RedFormat);
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
- const uniforms={sun:{value:sun},tex:{value:tex},time:{value:0}};
+ const uniforms={biome:{value:map},dusk:{value:0},viewSize:{value:new T.Vector2()},sun:{value:sun},tex:{value:tex},time:{value:0}};
+ const port=map?region(scene,gpu,low,uniforms,map):bay(scene,gpu,low,uniforms);
  const material=(fragmentShader,side)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader,side,uniforms});
  const sky=new T.Mesh(new T.SphereGeometry(29000,32,20),material(skyShader,T.BackSide));
  const ocean=new T.Mesh(new T.PlaneGeometry(51000,51000).rotateX(-Math.PI/2),material(seaShader,T.DoubleSide));
  scene.add(sky,ocean);
- const forest=gpu?forestFactory(low):null;
+ const forest=gpu&&map!==2?forestFactory(low,map):null;
  const islands=[],clouds=[],mat=new T.MeshPhongMaterial({vertexColors:true,shininess:2,specular:0x050505});
  mat.onBeforeCompile=s=>{
   s.uniforms.roughMap={value:tex};s.uniforms.surfTime=uniforms.time;
-  s.vertexShader='varying vec3 wc;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwc=position;');
-  s.fragmentShader='varying vec3 wc;uniform sampler2D roughMap;uniform float surfTime;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+  s.vertexShader='varying vec3 terrainWorld;varying vec3 wc;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nwc=position;terrainWorld=(modelMatrix*vec4(position,1.)).xyz;');
+  s.fragmentShader='varying vec3 terrainWorld;varying vec3 wc;uniform sampler2D roughMap;uniform float surfTime;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 p=wc.xz+wc.y*vec2(.72,.31);
    float a=texture2D(roughMap,p*.00032).r*.47+texture2D(roughMap,p*.0016).r*.31+texture2D(roughMap,p*.005).r*.22;
    float veins=texture2D(roughMap,vec2(p.x*.00083+p.y*.0002,wc.y*.0052+a*.017)).r;
    diffuseColor.rgb*=(.22+1.56*a)*(.66+.67*veins);
+   float wavelets=sin(.23*wc.x+.13*wc.z+a*5.+surfTime)+cos(-.2*wc.z+veins*3.-surfTime*.72);
+   float caustic=pow(max(0.,1.-abs(wavelets)),4.)*(1.-smoothstep(.3,9.,abs(wc.y)));
+   diffuseColor.rgb+=vec3(.28,.55,.54)*caustic;
    float surf=smoothstep(-2.,0.,wc.y)*(1.-smoothstep(0.,14.,wc.y))*(.7+.3*sin(surfTime*1.8+wc.x*.06+wc.z*.08));
    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.85,.95,1.),surf);
-   diffuseColor.rgb=mix(vec3(.34,.56,.55),diffuseColor.rgb,smoothstep(-1.,5.,wc.y));`);
+   diffuseColor.rgb=mix(vec3(.34,.56,.55),diffuseColor.rgb,smoothstep(-1.,5.,wc.y));`)
+   .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+   vec3 micro=vec3(dFdx(a),dFdy(a),0.);
+   normal=normalize(normal+micro*.46);`)
+   .replace('#include <opaque_fragment>',`
+   // Integrate a low, exponentially stratified travelling mist along the sightline.
+   vec3 segment=terrainWorld-cameraPosition;
+   float wet=0.;
+   for(int k=0;k<5;k++){
+    vec3 m=cameraPosition+segment*(float(k)+.5)*.2;
+    float fog=texture2D(roughMap,(m.xz+vec2(surfTime*14.,0.))*.000012).r;
+    wet+=smoothstep(.22,.85,fog)*exp(-abs(m.y-198.)*.0048);
+   }
+   float haze=1.-exp(-.000047*length(segment)*wet);
+   outgoingLight=mix(outgoingLight,vec3(.54,.65,.75),haze*.56);
+   #include <opaque_fragment>`);
  };
  function island(x,z,rx,rz,peak){
   const N=rx>1900?(low?78:126):(low?42:72),s=rand()*100;
   const g=new T.PlaneGeometry(rx*2,rz*2,N,N).rotateX(-Math.PI/2),vert=g.attributes.position;
-  for(let i=0;i<vert.count;i++)vert.setY(i,terrain(vert.getX(i)/rx,vert.getZ(i)/rz,peak,s));
+  for(let i=0;i<vert.count;i++){
+   const X=x+vert.getX(i),Z=z+vert.getZ(i);
+   const q=clamp(Math.max((Math.abs(X-(map===3?Math.sin(Z*.0025)*125:0))-(map===3?369+noise(Z*.002,3)*131:map?540:1260))/(map===3?715:940),(Math.abs(Z+1370)-7250)/1250));
+   const h=terrain(vert.getX(i)/rx,vert.getZ(i)/rz,peak*(map===2?.074:map===3?.74:map===1?.63:1),s);
+   vert.setY(i,Math.min(h,-16+q*q*3900));
+  }
   g.computeVertexNormals();
   const colors=[],c=new T.Color(),stone=new T.Color(0x918779),pine=new T.Color(0x294c43),sand=new T.Color(0xb9ad8d),snow=new T.Color(0xe1e7e9);
+  if(map===3){pine.set(0x357c3e);stone.set(0x527143);snow.set(0x748856)}
+  if(map===1){pine.set(0x185975);stone.set(0x674889);snow.set(0xbf89df)}
   for(let i=0;i<vert.count;i++){
    const y=vert.getY(i),ny=g.attributes.normal.getY(i),patch=noise(vert.getX(i)*.008,vert.getZ(i)*.008);
    c.set(0x424959).lerp(stone,patch);
@@ -192,7 +259,12 @@ export function makeWorld(scene,low,gpu=true){
     if(i%(N+1)+dx>N||i<step*(N+1))break;
     shadow=Math.max(shadow,(vert.getY(i-step*(N+1)+dx)-y)*N/(step*2*rz)-.32);
    }
-   c.multiplyScalar(1-.47*clamp(shadow*2));
+   // Ambient occlusion from the adjacent slopes and a soft directional horizon.
+   let basin=0;
+   for(const offset of [-1,1,N+1,-N-1]){
+    if(i+offset>=0&&i+offset<vert.count)basin+=Math.max(0,vert.getY(i+offset)-y);
+   }
+   c.multiplyScalar((1-.36*clamp(basin*N/(rx+rz)*.24))*(1-.49*clamp(shadow*1.58)));
    colors.push(c.r,c.g,c.b);
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
@@ -206,38 +278,53 @@ export function makeWorld(scene,low,gpu=true){
   const land={m,rx,rz,N,vert,detail,coarse:g.index};
   land.grove=forest?forest(land):null;islands.push(land);
  }
- island(-2900,-3900,2550,3600,1630);island(3650,-5700,2930,4300,1850);
- island(1100,-2450,700,895,510);island(-600,-8500,1760,2440,1350);
+ if(map===3)for(let j=0;j<6;j++){
+  island(-1440,-1220*j,1620,1570,1530);island(1420,-1220*j-600,1680,1490,1110);
+ }
+ island(-3250,-3900,2550,3600,2020);island(3650,-5700,2930,4300,2550);
+ island(2660,-2130,1495,1620,1100);island(-600,-8500,1760,2440,1350);
  island(-3900,2100,2900,1900,930);island(4600,1500,2020,2350,990);
  for(let j=-3;j<=3;j++)for(let i=-3;i<=3;i++){
   if((Math.abs(i)<=1&&j>=-2&&j<=0)||rand()<.14)continue;
   island(i*4800+rand()*1600-800,j*4900+rand()*1400-700,1200+rand()*2450,1300+rand()*2500,500+rand()*1970);
  }
- const weather=gpu?atmosphere(scene,low,sun,islands):null;
+ const skyPass=gpu?atmosphere(scene,low,sun,islands,uniforms.dusk):null;
+ const weather=gpu?(renderer,c,t)=>{
+  renderer.getDrawingBufferSize(uniforms.viewSize.value);
+  port.reflect(renderer,c);
+  skyPass(renderer,c,t);
+ }:null;
  const fluff=cloudTexture();
  for(let i=0;i<(gpu?(low?24:42):60);i++){
   const m=new T.Sprite(new T.SpriteMaterial({map:fluff,opacity:.64,transparent:true,depthWrite:false}));
   const w=850+rand()*3450;
+  m.userData.drift=rand()*5+3;
   m.scale.set(w,w*(.12+rand()*.17),1);
-  m.position.set((rand()-.5)*span,gpu?400+rand()*420:rand()<.45?440+rand()*600:2060+rand()*750,(rand()-.5)*span);
+  m.position.set((rand()-.5)*span,gpu?(map===3?142:400)+rand()*420:rand()<.45?440+rand()*600:2060+rand()*750,(rand()-.5)*span);
   clouds.push(m);scene.add(m);
  }
  function wrap(m,p){
   m.position.x-=span*Math.round((m.position.x-p.x)/span);
   m.position.z-=span*Math.round((m.position.z-p.z)/span);
  }
- return {weather,
+ const lightSky=new T.Color([0xba91b2,0x8c87ef,0x9edbe9,0xa7d9c9][map]),nightSky=new T.Color(0x524683);
+ return {weather, strike:port.strike,
   update(p,t){
+   port.update(p,t);
+   const dusk=uniforms.dusk.value=(map>1?.17:1)*(.5-.5*Math.cos(.036*t+.62));
+   scene.fog.color.copy(lightSky).lerp(nightSky,dusk);
+   sun.set(.44+.145*Math.sin(t*.015),map>1?.54-.16*dusk:.238-.186*dusk,-.93).normalize();
+   key.position.copy(sun);key.intensity=2.44-1.53*dusk;
    sky.position.copy(p);ocean.position.set(p.x,0,p.z);uniforms.time.value=t;
    for(const {m,detail,coarse,grove} of islands){
     wrap(m,p);const dist=m.position.distanceToSquared(p);
     if(grove)grove.visible=dist<(low?2.5e7:4.6e7);
     m.visible=dist<2.45e8;m.geometry.setIndex(dist>5.8e7?coarse:detail);
    }
-   for(const m of clouds){wrap(m,p);m.visible=m.position.distanceToSquared(p)<1.7e8}
+   for(const m of clouds){m.position.x+=m.userData.drift*(t-(m.userData.last??t));m.userData.last=t;wrap(m,p);m.visible=m.position.distanceToSquared(p)<1.7e8}
   },
-  ground(p){
-   let h=0;
+  ground(p,landOnly=false){
+   let h=landOnly?0:port.height(p);
    for(const {m,rx,rz,N,vert} of islands){
     const x=(1+(p.x-m.position.x)/rx)*N*.5,z=(1+(p.z-m.position.z)/rz)*N*.5;
     if(x<0||z<0||x>=N||z>=N)continue;

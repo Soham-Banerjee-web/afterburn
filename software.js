@@ -70,7 +70,7 @@ export class SoftwareRenderer{
   const geo=obj.geometry,pos=geo.attributes.position,arr=pos.array;
   const terrain=geo.type==='PlaneGeometry',aircraft=!terrain&&geo.attributes.color;
   const m=obj.modelViewMatrix.multiplyMatrices(cam.matrixWorldInverse,obj.matrixWorld).elements;
-  const dist=-m[14],radius=terrain?Math.hypot(geo.parameters.width,geo.parameters.height)*.55:35;
+  const dist=-m[14],radius=obj.userData.bay?12000:terrain?Math.hypot(geo.parameters.width,geo.parameters.height)*.55:35;
   if(dist<-radius||Math.abs(m[12])>dist*this.w/(2*this.f)+2*radius||Math.abs(m[13])>dist*this.h/(2*this.f)+2*radius)return;
   const attr=geo.attributes.color?.array,indices=geo.index?.array;
   let data=this.cache.get(geo);
@@ -105,6 +105,10 @@ export class SoftwareRenderer{
    }else if(aircraft){
     const light=.66+.61*Math.abs(normal[a]*localSun.x+normal[a+1]*localSun.y+normal[a+2]*localSun.z);
     col=color(colors[a]*light*1.05,colors[a+1]*light,colors[a+2]*light);
+    if(obj.userData.bay){
+     const fog=Math.min(.88,2/(p[a+2]+p[b+2]+p[c+2])/6200);
+     col=color(colors[a]*light*(1-fog)+168*fog,colors[a+1]*light*(1-fog)+129*fog,colors[a+2]*light*(1-fog)+192*fog);
+    }
    }
    this.triangle(p,a,b,c,col);
   };
@@ -158,13 +162,14 @@ export class SoftwareRenderer{
    ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   }else if(o.geometry.type==='CylinderGeometry'){
    stroke(point(new Vector3(0,0,-.5).applyMatrix4(o.matrixWorld)),point(new Vector3(0,0,.5).applyMatrix4(o.matrixWorld)),'#'+mat.color.getHexString(),Math.max(2,size));
-  }else if(o.geometry.type==='ConeGeometry'){
+  }else if(o.userData.plume){
    const [tx,ty,tz]=point(new Vector3(0,0,1).applyMatrix4(o.matrixWorld));
    if(tz<.6)return;
    const r=k*.43*o.parent.parent.scale.x;
    const gradient=ctx.createLinearGradient(x,y,tx,ty);
-   gradient.addColorStop(0,'#fff9b6');gradient.addColorStop(.48,'#ff7d29bd');gradient.addColorStop(1,'#ff7d2900');
-   ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x+r,y);ctx.lineTo(tx,ty);ctx.fill();
+   gradient.addColorStop(0,'#beeaff');gradient.addColorStop(.22,'#fffaff');gradient.addColorStop(.5,'#ffa56cdb');gradient.addColorStop(1,'#ff7d2900');
+   const theta=Math.atan2(ty-y,tx-x),dx=Math.sin(theta)*r,dy=-Math.cos(theta)*r;
+   ctx.fillStyle=gradient;ctx.beginPath();ctx.moveTo(x-dx,y-dy);ctx.lineTo(x+dx,y+dy);ctx.lineTo(tx+dx*.61,ty+dy*.61);ctx.lineTo(tx-dx*.61,ty-dy*.61);ctx.fill();
   }
  }
  render(scene,cam){
@@ -172,7 +177,7 @@ export class SoftwareRenderer{
   this.depth.fill(0);this.background(cam);
   const overlays=[];
   scene.traverseVisible(o=>{
-   if(o.isSprite||o.isLine||o.isMesh&&['ConeGeometry','CylinderGeometry'].includes(o.geometry.type))overlays.push(o);
+   if(o.isSprite||o.isLine||o.isMesh&&(o.userData.plume||o.geometry.type==='CylinderGeometry'))overlays.push(o);
    else if(o.isMesh&&!o.material.isShaderMaterial)this.mesh(o,cam);
   });
   this.ctx.putImageData(this.frame,0,0);

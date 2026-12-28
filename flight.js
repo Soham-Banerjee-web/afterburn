@@ -1,3 +1,4 @@
+import {circuit} from './race.js';
 import {SoftwareRenderer} from './software.js';
 import * as T from './three.lib.js';
 import {makeWorld} from './world.js';
@@ -9,15 +10,16 @@ const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const bearing=v=>Math.atan2(v.x,-v.z);
 const approach=(old,val,rate,dt)=>old+(val-old)*(1-Math.exp(-rate*dt));
 export class Flight{
- constructor(canvas,sound,low){
+ constructor(canvas,sound,low,map=0,model=0){
+  this.map=map;this.model=model;
   this.sound=sound;
   const scene=this.scene=new T.Scene();
   const context=canvas.getContext('webgl2',{antialias:!low,powerPreference:'high-performance',alpha:false});
   this.renderer=context?new T.WebGLRenderer({canvas,context,antialias:!low}):new SoftwareRenderer(canvas);
   this.camera=new T.PerspectiveCamera(59,1,.6,35000);
-  this.world=makeWorld(scene,low||!context,!!context);
-  this.fx=effects(scene);
-  this.player=airframe();scene.add(this.player);
+  this.world=makeWorld(scene,low||!context,!!context,map);
+  this.fx=effects(scene);this.course=circuit(scene,map);
+  this.player=airframe(false,model);scene.add(this.player);
   this.exhaust=engines(this.player);this.ports=cannonPorts(this.player);
   this.trails=[this.fx.vortex(-1),this.fx.vortex(1)];
   const prototype=airframe(true);
@@ -32,19 +34,42 @@ export class Flight{
   this.camera.aspect=w/h;
   this.camera.fov=w<h?70:58;this.camera.updateProjectionMatrix();
  }
- start(free){
-  this.fx.reset();this.barrel=0;
+ start(free,racing=false,room=null){
+  this.racing=racing;this.room=room;this.course.start(racing);this.gate=0;this.penalty=0;
+  this.waitPenalty=0;this.countdown=0;this.nextPacket=0;this.burst=0;
+  if(this.rivals)for(const other of this.rivals)this.scene.remove(other.jet);
+  this.rivals=[];
+  this.cameraMode=0;this.orbit=0;this.fx.reset();this.barrel=0;
   for(const m of [this,...this.foes])for(const port of m.ports){
    port.lit=0;port.flash.material.opacity=port.core.material.opacity=0;
   }
   this.foes.forEach(e=>e.jet.visible=false);
-  Object.assign(this,{free,p:new V(0,1520,0),forward:dir(0),yaw:0,pitch:0,roll:0,speed:210,
+  Object.assign(this,{free,p:new V(0,free?295:825,0),forward:dir(0),yaw:0,pitch:0,roll:0,speed:210,
     time:0,wave:0,score:0,kills:0,health:100,heat:0,jammed:false,gun:0,cool:0,
     lock:0,target:null,enemies:[],shots:[],flash:0,hit:0,notice:'',timer:0,finish:null,
     delay:0,interval:0,distance:0,tracking:false,warning:false,camRoll:0,boost:false});
   this.player.visible=true;
   this.world.update(this.p,0);
-  if(!free)this.newWave();
+  if(room){
+   const slots=room.pilots.length;
+   const spawn=i=>{
+    const theta=i*Math.PI*2/slots;
+    return free?new V((i-(slots-1)/2)*19,295,0):new V(770*Math.sin(theta),1535,770*Math.cos(theta));
+   };
+   for(const [i,pilot] of room.pilots.entries()){
+    if(pilot.id===room.id){
+     this.p.copy(spawn(i));this.yaw=free?0:-i*Math.PI*2/slots;
+     this.forward=dir(this.yaw);
+     continue;
+    }
+    const jet=airframe(false,pilot.jet);jet.position.copy(spawn(i));jet.scale.setScalar(free?1:1.6);
+    this.scene.add(jet);
+    this.rivals.push({id:pilot.id,jet,ports:cannonPorts(jet),p:jet.position,v:new V(),hp:100,exhaust:engines(jet),lastBurst:0});
+   }
+   this.player.position.copy(this.p);this.player.rotation.set(0,-this.yaw,0,'YXZ');
+   this.exhaust(this.speed,0);
+   this.enemies=free?[]:this.rivals.slice();
+  }else if(!free)this.newWave();
  }
  tell(str,time=1.6){this.notice=str;this.timer=time}
  newWave(){
@@ -70,8 +95,12 @@ export class Flight{
  }
  end(reason){
   if(this.finish)return;
+  if(this.racing&&reason!=='Course complete'&&this.gate<this.course.path.length){
+   this.course.reset(this);return;
+  }
+  if(this.room&&!this.free&&reason!=='Victory')this.room.send({kind:'out'});
   this.finish=reason;this.delay=reason==='Mission complete'?1:1.65;
-  if(reason!=='Mission complete'){
+  if(!['Mission complete','Course complete','Victory'].includes(reason)){
    this.player.visible=false;this.fx.boom(this.p,.28);this.sound.fx(460,2,3);
   }
  }
@@ -88,10 +117,10 @@ export class Flight{
    if(this.p.y<ground+205)pull=Math.max(pull,.85);
   }
   this.boost=held('ShiftLeft','ShiftRight');
-  const speed=held('KeyB')?122:this.boost?341:218;
+  const speed=held('KeyB')?122:this.boost?[341,375,320][this.model]:218;
   this.speed=approach(this.speed,speed-24*Math.sin(this.pitch),.86,dt);
-  this.roll=approach(this.roll,-turn*1.14,4.65,dt);
-  this.yaw-=Math.sin(this.roll)*dt*(.82+68/this.speed);
+  this.roll=approach(this.roll,-turn*[1.14,1.02,1.24][this.model],4.65,dt);
+  this.yaw-=[1,.89,1.18][this.model]*Math.sin(this.roll)*dt*(.82+68/this.speed);
   this.pitch=clamp(this.pitch+pull*dt*.76,-1.18,1.18);
   if(Math.abs(pull)<.06&&!this.tracking)this.pitch=approach(this.pitch,0,1.47,dt);
   if(this.p.y>4800)this.pitch=Math.min(this.pitch,(5100-this.p.y)*.0018);
@@ -101,11 +130,12 @@ export class Flight{
   this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
   this.exhaust(this.speed,this.time);
   for(let i=0;i<2;i++){
-   const pos=new V(i?6.34:-6.34,.12,3.13).applyQuaternion(this.player.quaternion).add(this.p);
+   const pos=new V((i?1:-1)*[6.34,7.14,7.66][this.model],.12,[3.13,4.61,1.79][this.model]).applyQuaternion(this.player.quaternion).add(this.p);
    const turnLoad=Math.hypot(Math.sin(this.roll),pull*.79)*this.speed/218;
    this.trails[i](pos,clamp((turnLoad-.49)*2.3,0,1),this.player.quaternion,dt);
   }
-  const h=this.world.ground(this.p);
+  const h=this.world.ground(this.p,true);
+  if(this.world.strike(this.p)){this.end("Structure impact");return}
   this.warning=this.p.y-h<140||this.p.y+this.forward.y*340<this.world.ground(this.p.clone().addScaledVector(this.forward,340))+60;
   if(this.p.y<h+3)this.end(h>0?'Terrain impact':'Water impact');
  }
@@ -162,7 +192,7 @@ export class Flight{
    gun.flash.visible=gun.core.visible=true;gun.flash.material.opacity=gun.core.material.opacity=1;
    const muzzle=gun.port.getWorldPosition(new V());
    const v=new V(0,0,-1040).applyQuaternion(this.player.quaternion).addScaledVector(this.forward,this.speed);
-   this.shoot(muzzle,v,'cannon');
+   this.shoot(muzzle,v,'cannon');this.burst++;
    this.sound.fx(1300,.19,.92);this.gun=.084;this.heat+=.055;
    if(this.heat>=1)this.jammed=true;
   }
@@ -191,7 +221,7 @@ export class Flight{
     const rel=q.clone().sub(p),t=clamp(rel.dot(path)/Math.max(path.lengthSq(),1e-9),-1,0);
     return rel.addScaledVector(path,-t).length();
    };
-   if(p.y<=this.world.ground(p)){shot.age=shot.life;this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda)}
+   if(p.y<=this.world.ground(p,true)||this.world.strike(p)){shot.age=shot.life;this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda)}
    else if(type==='hostile'){
     if(hit(this.p)<27){
      shot.age=shot.life;this.flash=.45;this.health=Math.max(0,this.health-14);
@@ -199,7 +229,12 @@ export class Flight{
     }
    }else{
     for(const e of this.enemies)if(hit(e.p)<(enemy?37:22)){
-     this.hit=.21;shot.age=shot.life;e.hp-=enemy?4:1;
+     this.hit=.21;shot.age=shot.life;
+     if(this.room){
+      this.room.send({kind:'hit',to:e.id,damage:enemy?55:20});
+      this.fx.spawn('flash',e.p,new V(),.12,48,0xffad54);break;
+     }
+     e.hp-=enemy?4:1;
      if(e.hp<=0)this.destroy(e,!!enemy);
      else{this.fx.spawn('flash',e.p,new V(),.2,72,0xffce78);this.sound.fx(280,.12,.6)}
      break;
@@ -208,7 +243,50 @@ export class Flight{
    if(shot.age>=shot.life)this.shots.splice(i,1);
   }
  }
+ network(dt){
+  const room=this.room;
+  if(room.winner!==undefined&&!this.free&&room.winner===room.id&&!this.finish)this.end('Victory');
+  if(room.damage&&!this.finish){
+   this.health=Math.max(0,this.health-room.damage);room.damage=0;this.flash=.38;
+   if(!this.health)this.end('Shot down');
+  }
+  if(this.time>=this.nextPacket&&!this.finish){
+   this.nextPacket=this.time+.063;
+   room.send({kind:'frame',data:[...this.p.toArray(),this.yaw,this.pitch,this.roll,this.speed,this.health,this.gate,this.burst]});
+  }
+  let best=null,weight=-Infinity;
+  for(const e of this.rivals){
+   if(room.dead.has(e.id)){
+    if(e.jet.visible){e.hp=0;e.jet.visible=false;this.fx.boom(e.p,.7)}
+    continue;
+   }
+   const state=room.states.get(e.id);
+   if(!state)continue;
+   const [x,y,z,yaw,pitch,bank,speed,hp,gate,burst]=state.data;
+   e.v.copy(dir(yaw,pitch)).multiplyScalar(speed);
+   const goal=new V(x,y,z).addScaledVector(e.v,Math.min(.14,(performance.now()-state.at)*.001));
+   e.p.lerp(goal,1-Math.exp(-dt*22));
+   e.jet.rotation.set(pitch,-yaw,bank,'YXZ');e.exhaust(speed,this.time);
+   e.hp=hp;e.gate=gate;e.range=e.p.distanceTo(this.p);
+   if(burst!==e.lastBurst){
+    e.ports[burst%2?0:1].lit=.055;
+    this.fx.tracer(e.jet.getObjectByName('port'+(burst%2?-1:1)).getWorldPosition(new V()),dir(yaw,pitch).multiplyScalar(1040+speed),true);
+    e.lastBurst=burst;
+   }
+   e.dot=e.p.clone().sub(this.p).normalize().dot(this.forward);
+   const w=e.dot-e.range*.000089+(e===this.target?(this.tracking?3:.039):0);
+   if(w>weight){best=e;weight=w}
+  }
+  if(!this.free){
+   this.enemies=this.rivals.filter(e=>e.jet.visible);
+   if(this.target!==best)this.lock=0;
+   this.target=best;
+   this.lock=best&&best.dot>.935&&best.range<2350?Math.min(1,this.lock+dt*2.24):0;
+  }
+ }
  tick(dt,input){
+  if(this.waitPenalty>0){this.waitPenalty=Math.max(0,this.waitPenalty-dt);return}
+  if(this.countdown>0){this.countdown=Math.max(0,this.countdown-dt);return}
   this.time+=dt;this.flash=Math.max(0,this.flash-dt);this.hit=Math.max(0,this.hit-dt);this.timer-=dt;
   this.fx.tick(dt);
   for(const m of [this,...this.enemies])for(const gun of m.ports){
@@ -219,8 +297,12 @@ export class Flight{
   }
   if(this.finish){this.delay-=dt;return}
   this.fly(dt,input);this.world.update(this.p,this.time);
+  this.orbit=approach(this.orbit,[0,.72,1.43][this.cameraMode],5.5,dt);
   this.camRoll=approach(this.camRoll,this.roll*.32,3.5,dt);
+  if(this.room)this.network(dt);
+  if(this.racing&&!this.finish)this.course.step(this);
   if(this.free||this.finish)return;
+  if(this.room){this.weapons(dt,input);this.ballistics(dt);return}
   if(this.interval>0){
    this.interval-=dt;
    if(this.interval<=0){
@@ -233,11 +315,20 @@ export class Flight{
  render(){
   const c=this.camera,portrait=c.aspect<1;
   const depth=portrait?Math.max(27,14/c.aspect):Math.max(20,31/c.aspect);
-  const lift=depth*(portrait?.196:.285);
-  const offset=new V(0,lift,depth).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
+  const angle=this.orbit;
+  const tilt=Math.min(1,angle*1.6);
+  const distance=depth*(1.-tilt*(portrait?.07:.12))*(1.+.1*angle);
+  const lift=distance*((portrait?.196:.285)+tilt*(.138-.198*angle));
+  const offset=new V(-Math.sin(angle)*distance,lift,Math.cos(angle)*distance).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
   c.position.copy(this.p).add(offset);
   const shake=this.flash*.032;
   c.rotation.set(this.pitch-(portrait?.10:.11)+Math.sin(this.time*54)*shake,-this.yaw+Math.cos(this.time*49)*shake,this.camRoll,'YXZ');
+  if(angle>.001){
+   const aim=new V(0,0,-1.45).applyQuaternion(this.player.quaternion).add(this.p);
+   c.up.set(0,1,0).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
+   c.lookAt(aim);
+   c.rotateX((1-tilt)*(portrait?.09:.154));
+  }
   this.world.weather?.(this.renderer,c,this.time);
   this.renderer.render(this.scene,c);
  }

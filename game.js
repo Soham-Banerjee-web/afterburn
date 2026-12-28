@@ -1,3 +1,5 @@
+import {planes,zones} from './regions.js';
+import {Room} from './room.js';
 import {Flight} from './flight.js';
 import {hud} from './hud.js';
 import {AudioBus} from './effects.js';
@@ -9,7 +11,7 @@ const input={x:0,y:0,keys:new Set(),tap:false,rocket:false};
 let touch=matchMedia('(pointer:coarse)').matches||navigator.maxTouchPoints>0;
 try{best=Number(localStorage.getItem('afterburn.best'))||0;sound.muted=localStorage.getItem('afterburn.sound')==='off'}catch{}
 function record(){
- if(game&&!game.free&&game.score>best){
+ if(game&&!game.room&&!game.free&&game.score>best){
   best=game.score;
   try{localStorage.setItem('afterburn.best',best)}catch{}
  }
@@ -25,11 +27,70 @@ for(let n=0;n<24;n++){
  el.style.cssText='left:'+Math.random()*86+'%;top:'+(65+Math.random()*50)+'%;animation-delay:-'+Math.random()*9+'s';
  document.querySelector('.sparks').append(el);
 }
-function mode(f){
- free=f;$('combat').setAttribute('aria-pressed',!f);$('explore').setAttribute('aria-pressed',f);
- $('desc').textContent=f?'Explore the Kestrel Islands at your own pace.':'Eliminate three waves of enemy fighters.';
+let map=0,jet=0,racing=false,room=null;
+const type=()=>racing?'race':free?'free':'combat';
+const modeName=()=>racing?'Gate race':free?'Free flight':'Dogfight';
+const aircraft=['Balanced  •  341 m/s','Interceptor  •  375 m/s','Agile  •  320 m/s'];
+function mode(f,r=false){
+ free=f;racing=r;
+ for(const [id,on] of [['combat',!free],['explore',free&&!racing],['race',racing]])$(id).setAttribute('aria-pressed',String(on));
+ $('desc').textContent=racing?'Clear nine gates in order. Miss a gate and lose 2 s.':free?'Explore the landscape with unlimited flight time.':'Eliminate three waves of enemy fighters.';
+ $('zone').textContent=zones[map];$('aircraft').textContent=planes[jet];
+ document.querySelector('.art').style.backgroundImage='url(views/'+map+'.jpg)';
 }
-$('combat').onclick=()=>mode(false);$('explore').onclick=()=>mode(true);
+$('combat').onclick=()=>mode(false);$('explore').onclick=()=>mode(true);$('race').onclick=()=>mode(true,true);
+function picker(world){
+ state='picker';
+ const names=world?zones:planes;
+ const tag=world?['Neon harbour','Floating islands','Open ocean','Rainforest canyon']:aircraft;
+ const cards=names.map((name,i)=>'<button class="option" aria-pressed="'+((world?map:jet)===i)+'" data-i="'+i+'"><span>'+name+'</span><small>'+tag[i]+'</small></button>').join('');
+ modal('Flight setup',world?'World':'Aircraft','<div class="selects">'+cards+'</div>',[['Back',home]]);
+ document.querySelectorAll('.option').forEach(b=>{
+  if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(views/'+b.dataset.i+'.jpg)';
+  b.onclick=()=>{if(world)map=Number(b.dataset.i);else jet=Number(b.dataset.i);mode(free,racing);home()};
+ });
+}
+$('selectWorld').onclick=()=>picker(true);$('selectJet').onclick=()=>picker(false);
+mode(false);
+function leave(){
+ room?.close();room=null;home();
+}
+function online(){
+ state='options';
+ modal('Multiplayer','Friends',rows([['Mode',modeName()],['World',zones[map]],['Aircraft',planes[jet]]])+
+  '<label class="roomline">Room size<select id="slots"><option value="2">2 pilots</option><option value="4">4 pilots</option><option value="10">10 pilots</option></select></label>'+
+  '<label class="roomline">Join by code<input id="pin" autocomplete="off" maxlength="8" spellcheck="false" placeholder="8 letters / digits"></label>'+
+  '<p class="tip" id="roomhint">Create with your current settings, or enter a friend’s code to join. Keep the host tab open. Uses PeerJS and direct WebRTC connections. Share codes only with trusted friends.</p>',
+  [['Create room',()=>connect('')],['Join room',()=>{
+   const key=$('pin').value.trim().toUpperCase();
+   if(/^[A-HJ-NP-Z2-9]{8}$/.test(key))connect(key);else $('roomhint').textContent='Enter the eight characters shown in the host lobby.';
+  }],['Back',leave]]);
+}
+$('friends').onclick=online;
+function connect(key){
+ const slots=Number($('slots').value);
+ state='joining';
+ modal('Multiplayer','Connecting','Waiting for the room service…',[['Cancel',leave]]);
+ room=new Room({
+  lobby(r){
+   state='lobby';map=r.setup.map;mode(r.setup.mode!=='combat',r.setup.mode==='race');
+   const actions=r.host?[['Start flight',()=>r.launch()]]:[];
+   actions.push(['Copy code',async()=>{
+    try{await navigator.clipboard.writeText(r.code);$('roomnote').textContent='Room code copied.'}catch{$('roomnote').textContent='Share this code  '+r.code}
+   }],['Leave',leave]);
+   modal(modeName()+' / '+zones[map],r.code,rows([['Pilots',r.pilots.length+' / '+r.setup.max],...r.pilots.map(p=>['Pilot '+(p.id+1)+(p.id===r.id?' · You':''),planes[p.jet]])])+
+    '<p class="tip" id="roomnote">'+(r.host?'Share the code above. Start when everyone is here.':'Waiting for the host to start.')+'</p>',actions);
+   if(r.host)$('actions').firstChild.disabled=r.pilots.length<2;
+  },
+  load(){state='home';$('overlay').hidden=true;launch()},
+  go(){game.countdown=3;resume()},
+  fail(message){
+   cancelAnimationFrame(frameID);room=null;home();state='error';
+   modal('Multiplayer','Room closed',message,[['Retry',online],['Main menu',leave]]);
+  }
+ });
+ room.connect({map,jet,mode:type(),max:slots},key);
+}
 $('sound').onclick=()=>{
  sound.muted=!sound.muted;audioIcon();
  try{localStorage.setItem('afterburn.sound',sound.muted?'off':'on')}catch{}
@@ -73,28 +134,39 @@ function modal(type,title,content,actions){
 const rows=list=>list.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('');
 function guide(){
  const prevState=state;state='guide';
- const list=touch?[['Bank and turn','Stick left / right'],['Climb or dive','Stick up / down'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Pause','Ⅱ']]:
- [['Bank and turn','A / D or ← / →'],['Climb or dive','W / S or ↑ / ↓'],['Afterburner','Shift'],['Air brake','B'],['Follow a fighter','Hold E'],['Cannon','Hold Space'],['Guided missile','F'],['Pause','Esc / P']];
+ const list=touch?[['Bank and turn','Stick left / right'],['Climb or dive','Stick up / down'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Change view','Camera icon'],['Pause','Ⅱ']]:
+ [['Bank and turn','A / D or ← / →'],['Climb or dive','W / S or ↑ / ↓'],['Afterburner','Shift'],['Air brake','B'],['Follow a fighter','Hold E'],['Cannon','Hold Space'],['Guided missile','F'],['Change view','C'],['Pause','Esc / P']];
  modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Center a fighter until its ring turns green, then launch a missile. Short cannon bursts prevent overheating. '+(touch?'Move the stick to cancel tracking.':'Release the controls to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
 }
 $('guide').onclick=guide;
 function home(){
  record();release();state='home';sound.level(false);
- document.body.classList.remove('flying');$('home').hidden=false;$('touch').hidden=$('pause').hidden=$('overlay').hidden=true;
+ document.body.classList.remove('flying');$('home').hidden=false;$('touch').hidden=$('camera').hidden=$('pause').hidden=$('overlay').hidden=true;
  $('status').textContent='';$('launch').disabled=false;
 }
 function pause(){
  cancelAnimationFrame(frameID);state='paused';
+ if(room){
+  modal('Online • Pilot '+(room.id+1),'In flight','Other pilots are still flying. '+(room.host?'Leaving closes the room for everyone.':''),[['Resume',resume],['Leave room',leave]]);
+  return;
+ }
  modal('Flight paused','Paused',rows(free?[['Mode','Free flight'],['Distance',(game.distance/1000).toFixed(1)+' km']]:[['Wave',game.wave+' / 3'],['Fighters down',game.kills+' / 12'],['Score',game.score]]),
  [['Resume',resume],['Controls',guide],['Main menu',home]]);
 }
 function results(){
  state='finished';record();
+ if(room||racing){
+  const data=[['Time',(game.time+game.penalty).toFixed(2)+' s'],['World',zones[map]]];
+  if(racing)data.push(['Gates',game.gate+' / 9'],['Penalty',game.penalty+' s']);
+  if(room){data.push(['Pilot',String(room.id+1)]);if(room.winner!==undefined)data.push(['Winner','Pilot '+(room.winner+1)])}
+  modal(modeName(),game.finish,rows(data)+(room?.host?'<p class="tip">Keep this tab open while the other pilots finish.</p>':''),room?[[room.host?'Close room':'Leave room',leave]]:[['Fly again',launch],['Main menu',home]]);
+  return;
+ }
  modal('Debrief',game.finish,rows([['Flight time',Math.floor(game.time/60)+' m '+Math.floor(game.time%60)+' s'],['Distance',(game.distance/1000).toFixed(1)+' km'],...free?[]:[['Fighters down',game.kills+' / 12'],['Score',game.score],['Best score',best]]]),[['Fly again',launch],['Main menu',home],['Controls',guide]]);
 }
 function resume(){
  state='flight';release();document.activeElement?.blur();document.body.classList.add('flying');
- $('home').hidden=$('overlay').hidden=true;$('pause').hidden=false;$('touch').hidden=!touch;$('weapons').hidden=free;
+ $('home').hidden=$('overlay').hidden=true;$('camera').hidden=$('pause').hidden=false;$('touch').hidden=!touch;$('weapons').hidden=free;
  prev=performance.now();sound.init();sound.level(true);frameID=requestAnimationFrame(loop);
 }
 function launch(){
@@ -102,13 +174,24 @@ function launch(){
  sound.init();state='loading';$('launch').disabled=true;$('status').textContent='Preparing aircraft…';
  requestAnimationFrame(()=>requestAnimationFrame(()=>{
   try{
-   if(!game)game=new Flight($('sky'),sound,touch);
-   game.start(free);resize();game.tick(1/60,input);game.render();hud(ctx,game,touch);resume();
-  }catch(err){console.error(err);home();$('status').textContent='Graphics unavailable. Reload in a current browser.'}
+   if(room&&room.phase!=='preparing')return;
+   if(game&&(game.map!==map||game.model!==jet||game.room||room)){
+    game.renderer.dispose?.();
+    const c=$('sky');c.replaceWith(c.cloneNode(false));game=null;quality=1;
+   }
+   if(!game)game=new Flight($('sky'),sound,touch,map,jet);
+   game.start(free,racing,room);resize();
+   if(room){game.render();$('status').textContent='Waiting for the other pilots…';room.send({kind:'ready'});return}
+   game.tick(1/60,input);game.render();hud(ctx,game,touch);resume();
+  }catch(err){console.error(err);leave();$('status').textContent='Graphics unavailable. Reload in a current browser.'}
  }));
 }
 $('launch').onclick=launch;$('launch').disabled=false;
 $('pause').onclick=pause;
+function changeView(){
+ if(state==='flight')game.cameraMode=(game.cameraMode+1)%3;
+}
+$('camera').onclick=changeView;
 function loop(now){
  if(state!=='flight')return;
  const elapsed=Math.max(0,(now-prev)/1000);prev=now;
@@ -117,6 +200,7 @@ function loop(now){
  if(slow>34&&quality>.62){quality=Math.max(.62,quality*.84);slow=0;game.resize(innerWidth,innerHeight,ratio*quality)}
  while(dt>0){const step=Math.min(dt,1/60);game.tick(step,input);dt-=step}
  sound.level(true,game.speed);game.render();hud(ctx,game,touch);
+ if(room?.winner!==undefined&&racing&&game.gate===9&&!game.finish)game.end('Course complete');
  if(touch&&!free){
   $('missile').lastElementChild.textContent=game.cool>0?game.cool.toFixed(1):'Missile';
   $('missile').style.borderColor=game.lock===1&&!game.cool?'#7affbe':'';
@@ -136,11 +220,12 @@ window.addEventListener('keydown',e=>{
  const k=e.code;
  if(k==='Escape'||k==='KeyP'){
   if(e.repeat)return;
-  if(state==='flight')pause();else if(state==='paused')resume();else if(state==='guide')$('actions').firstChild.click();
+  if(state==='flight')pause();else if(state==='paused')resume();else if(state==='guide')$('actions').firstChild.click();else if(['joining','options','lobby','picker','error'].includes(state))leave();
   return;
  }
  if(state==='home'&&!e.repeat&&k==='Enter'&&document.activeElement===document.body){launch();return}
  if(state!=='flight')return;
+ if(k==='KeyC'&&!e.repeat)changeView();
  if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','KeyF','KeyE','KeyB','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(k)){
   e.preventDefault();if(!e.repeat)action(k,true);
  }

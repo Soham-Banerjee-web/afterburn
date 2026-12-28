@@ -1,8 +1,27 @@
 # Afterburn
 
-[Play Afterburn](https://soham-banerjee-web.github.io/afterburn/)
+[Play in a desktop or mobile browser](https://soham-banerjee-web.github.io/afterburn/)
 
-A single-player WebGL 2 fighter game for mobile and desktop browsers. Pilot a twin-engine jet above the Kestrel Islands, take on three waves of fighters or explore in Free Flight. Everything runs in the browser. There are no remote asset requests, server-side components, account requirements or analytics. High scores and the mute preference are stored on the device when storage is available.
+Choose a world, aircraft and mode on the launch screen. Select **Launch** to fly solo. Select **Friends** to host or join a room. For a low-level introduction, start Free Flight in Vesper Bay and fly straight through the first neon arch. Use the camera button to inspect your aircraft and the changing exhaust under boost.
+
+![Kestrel flying through Vesper Bay](views/0.jpg)
+
+## Worlds
+
+| World | Flight environment |
+| --- | --- |
+| Vesper Bay | City channels, light rail, moving ferries, towers and bridges beneath mountain ridges |
+| [Lumen Reach](views/1.jpg) | Floating islands, luminous forests and a ringed planet |
+| [Pelagic Strait](views/2.jpg) | Open water, wind farms and flight decks |
+| [Verdant Rift](views/3.jpg) | Tropical forest, river cliffs and low cloud |
+
+Kestrel balances speed and handling. Spectre has the highest boost speed. Valkyrie turns most quickly. They share a twin-engine platform with different wing and tail geometry.
+
+## Modes
+
+- **Dogfight** has three waves of fighters in solo play. Online dogfights are last pilot standing.
+- **Race** follows nine gates in sequence. A missed gate or impact sends you back to the previous checkpoint and costs two seconds. Online the first pilot to finish wins.
+- **Free flight** is unarmed exploration. Use it to fly in formation with friends.
 
 ## Flying
 
@@ -12,42 +31,31 @@ A single-player WebGL 2 fighter game for mobile and desktop browsers. Pilot a tw
 | Climb and dive | W / S or Up / Down | Stick up / down |
 | Accelerate | Hold Shift | Hold Boost |
 | Air brake | Hold B | Hold Brake |
-| Follow target | Hold E | Tap Track, then move the stick to cancel |
+| Follow target | Hold E | Tap Track, move the stick to cancel |
 | Fire cannon | Hold Space | Hold Fire |
 | Launch missile | Press F with green lock | Tap Missile with green lock |
-| Pause | Esc or P | Pause button |
+| Cycle chase, rear-quarter and side views | C | Camera icon |
+| Pause or room menu | Esc or P | Pause button |
 
-The jet levels out when you release the controls. The assisted flight model is designed for play. Tracking helps line up a shot, but you still need to watch the terrain. Use short bursts to avoid overheating. Missiles take 3.6 seconds to reload. The first two waves restore up to 22 hull points each. Cannon kills earn 650 points and missile kills earn 500. A kill while flying manually earns another 150.
+Use short cannon bursts to avoid overheating. Shots alternate between wing-mounted cannons and inherit the jet's velocity. Gravity and drag change their trajectory. Lead crossing targets. A hard turn creates short-lived counter-rotating wingtip trails. The flight and weapon models are designed for games.
 
-## What to try
+## Friends
 
-- Hold Fire or Space in combat. Shots alternate between the two wing-mounted cannons, inherit the aircraft velocity, and then slow and fall under gravity. Aim ahead of a crossing fighter. The tracers follow the rounds.
-- Enter a steep bank at cruising speed to form counter-rotating wingtip trails. Roll back to level flight and watch the wake disperse.
-- Follow the channel in Free Flight for reflections, whitecaps and wooded shores. Climb above 2,020 metres to enter the moving cloud layer. Low sunlight filters through cloud breaks and mountain passes.
+1. Choose your aircraft. The host also chooses the world, mode and capacity of 2, 4 or 10 pilots.
+2. Open Friends and select Create room. Share the eight-character code privately.
+3. Other pilots choose Friends, enter the code and select Join room.
+4. Once everyone is listed, the host selects Start flight. All clients load before a three-second countdown.
 
-## Browser requirements
+Keep the host tab open and active until everyone finishes. Closing that tab ends the room. Pausing locally cannot pause the other pilots. An eight-character code grants access to the room. Use it only with trusted friends. The host relays player positions and game events, so a larger room needs a stable host connection. The game trusts clients and is intended for casual play.
 
-Use a current browser. WebGL 2 with hardware acceleration gives the best results. Mobile devices use fewer cloud samples and trees. When WebGL is unavailable, a software renderer keeps flight and combat playable with simplified lighting and weather and no trees. Landscape orientation gives a wider field of view on a phone. Audio starts after launch. Fullscreen is available on supported browsers.
+Solo play uses local game assets. Multiplayer loads a bundled PeerJS client and contacts the public PeerJS service for signalling. WebRTC may use external ICE services and disclose network addresses to peers. Connectivity depends on the service, firewalls and browser support. There is no dedicated game server or account system. High scores and mute settings are stored locally when available.
 
-## Run from source
+## Graphics
 
-Run `python -m http.server 8000` from this folder. Open <http://localhost:8000/>. No build or package installation is required. The source uses JavaScript modules, so serve this directory over HTTP.
+WebGL 2 provides the full rendering path. It includes ray-marched clouds, low-altitude mist, volumetric light shafts, water ripples, landmark reflections, shoreline caustics, terrain occlusion, filtered normal and roughness detail on aircraft, and particle effects. Some lighting is approximated, including foliage light transmission and baked terrain shadows. Phone layouts use smaller rendering budgets. Devices without WebGL 2 use simplified software graphics. Landscape orientation gives a wider view on phones.
 
-## Publish on GitHub Pages
+## Development
 
-The live site publishes from the root of the `gh-pages` branch. The development branch is `main`. Keep both branches in sync for releases.
+Run `python -m http.server 8000` in the repository root and open <http://localhost:8000/>. No build is needed. The site publishes from the root of the `gh-pages` branch. The development branch is `main`.
 
-## Code and assets
-
-- `flight.js` handles flight dynamics, AI, damage, weapon guidance and the camera.
-- `world.js` generates ridged fractal islands, terrain collision heights, instanced forests and the ocean and sky shaders.
-- `atmosphere.js` renders volumetric clouds and light shafts using cloud density and terrain occlusion.
-- `software.js` renders the same 3D scene using Canvas 2D when WebGL is unavailable.
-- `jet.js` builds the aircraft geometry, PBR finishes, cannon mounts and engine plumes.
-- `effects.js` simulates smoke, fire, debris, wingtip vortices and tracers and manages Web Audio.
-- `hud.js` draws flight instruments and enemy indicators.
-- `game.js` handles the interface, input and simulation loop.
-- `three.lib.js` is a bundled subset of Three.js r180.
-- `assets/` contains the original menu artwork and locally bundled fonts.
-
-See NOTICES.txt for the third-party licenses.
+The world is generated by `world.js`, `bay.js`, `regions.js` and `atmosphere.js`. Aircraft and simulation live in `jet.js`, `flight.js`, `effects.js` and `race.js`. The browser UI uses `game.js` and `hud.js`. The room protocol is in `room.js`. The bundled libraries are Three.js r180 and PeerJS 1.5.5. See NOTICES.txt for third-party licences.

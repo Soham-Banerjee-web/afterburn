@@ -4,6 +4,7 @@ export function hud(ctx,g,touch){
  const w=innerWidth,h=innerHeight,c=w/2,port=w<h,small=h<550||w<760;
  const unit=small?11:14,pad=small?14:28;
  ctx.clearRect(0,0,w,h);
+ if(g.orbit>.05)return;
  ctx.lineJoin='round';ctx.lineWidth=1.55;
  ctx.shadowBlur=3;ctx.shadowColor='#001529ef';ctx.shadowOffsetY=1;
  function line(points,color=white,lw=1.4,fill=false){
@@ -34,13 +35,29 @@ export function hud(ctx,g,touch){
  box(c-23,top-18,46,24);text(String(Math.round(heading)%360).padStart(3,0),c,top-1,white,14);
  line([c-5,top+10,c,top+15,c+5,top+10],gold,1,true);
  const sy=small?29:43;
- text(g.free?'FREE FLIGHT':'WAVE   0'+g.wave+' / 03',pad,sy,white,small?19:25,'left',true);
- text(g.free?(g.distance/1000).toFixed(1)+' KM':g.kills+' / 12  KILLS',pad,sy+unit+5,white,unit,'left');
+ text(g.racing?'GATE   '+Math.min(9,g.gate+1)+' / 9':g.room?'PILOT '+(g.room.id+1):g.free?'FREE FLIGHT':'WAVE   0'+g.wave+' / 03',pad,sy,white,small?19:25,'left',true);
+ text(g.racing?(g.time+g.penalty).toFixed(2)+' S':g.room?(g.room.pilots.length-g.room.dead.size)+' FLYING':g.free?(g.distance/1000).toFixed(1)+' KM':g.kills+' / 12  KILLS',pad,sy+unit+5,white,unit,'left');
  if(!g.free){
   const len=small?96:136;
   box(pad,sy+unit+14,len,5);
   box(pad,sy+unit+14,len*g.health/100,5,g.health<40?red:green);
   text('HULL '+g.health+'%',pad,sy+unit*2+23,white,unit-1,'left');
+ }
+ if(g.waitPenalty>0||g.countdown>0){
+  box(c-40,h*.41-36,80,68);text(String(Math.ceil(g.countdown+g.waitPenalty)),c,h*.41+15,gold,46,'center',true);
+ }
+ if(g.racing&&g.gate<9){
+  const point=g.course.path[g.gate],d=point.distanceTo(g.p),p=point.clone().project(g.camera);
+  const x=Math.max(40,Math.min(w-40,c+p.x*c)),y=Math.min(h-50,Math.max(64,(1-p.y)*h*.5));
+  if(d>215){
+   const yy=Math.max(72,y-Math.min(h*.24,82*h/d)-10);
+   box(x-35,yy-15,70,20);text(Math.round(d)+' M',x,yy,gold,12);
+   line([x-6,yy+8,x,yy+13,x+6,yy+8],gold,2);
+  }
+ }
+ if(g.room)for(const e of g.rivals)if(e.jet.visible){
+  const v=e.p.clone().project(g.camera);
+  if(v.z<1&&v.z>0)text('P'+(e.id+1),c*(1+v.x),h*.5*(1-v.y)-24,g.free?green:red,12);
  }
  const cross=g.p.clone().addScaledVector(g.forward,1500).project(g.camera);
  const ty=(1-cross.y)*h*.5;
@@ -99,7 +116,7 @@ export function hud(ctx,g,touch){
   }
   if(!touch){
    const ry=h-61;
-   text('SCORE  '+String(g.score).padStart(6,'0'),w-pad,ry-27,white,unit+3,'right');
+   text(g.room?'PILOT '+(g.room.id+1):'SCORE  '+String(g.score).padStart(6,'0'),w-pad,ry-27,white,unit+3,'right');
    text(g.jammed?'OVERHEAT':'CANNON',w-pad,ry,g.jammed?red:white,unit,'right');
    box(w-pad-190,ry-10,92,6);box(w-pad-190,ry-10,92*clamp01(1-g.heat),6,g.jammed?red:green);
    text('MISSILE  '+(g.cool>0?g.cool.toFixed(1)+' S':g.lock===1?'LOCKED':'READY'),w-pad,ry+26,g.cool?white:green,unit,'right');

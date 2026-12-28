@@ -17,7 +17,7 @@ void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}
 const cameraGL=`
 varying vec2 st;
 uniform vec3 eye,ahead,rightAxis,upAxis,sun;
-uniform float clock;
+uniform float clock,dusk;
 vec3 viewRay(){
  vec2 screen=st*2.-1.;
  return normalize(ahead+rightAxis*screen.x+upAxis*screen.y);
@@ -64,7 +64,7 @@ void main(){
    vec3 scatter=ambient+light*vec3(1.,.796,.58)*(.35+.45*halo+.35*beam);
    scatter+=vec3(.32,.159,.067)*halo*(1.-density*.49);
    float opacity=1.-exp(-density*ds*.0047);
-   sum+=scatter*opacity*trans;
+   sum+=scatter*opacity*trans*mix(vec3(.91,.78,.88),vec3(.39,.24,.55),dusk);
    trans*=1.-opacity;
    if(trans<.025)break;
   }
@@ -116,7 +116,7 @@ function quad(parent,uniforms,fragmentShader,extra={}){
  }));
  mesh.frustumCulled=false;parent.add(mesh);return mesh;
 }
-export function atmosphere(scene,low,sun,islands){
+export function atmosphere(scene,low,sun,islands,dusk){
  const volume=new T.WebGLRenderTarget(2,2,{depthBuffer:false});
  const mask=new T.WebGLRenderTarget(2,2,{depthBuffer:false});
  const compute=new T.Scene(),blockers=new T.Scene(),ortho=new T.OrthographicCamera(-1,1,1,-1,0,1);
@@ -125,7 +125,7 @@ export function atmosphere(scene,low,sun,islands){
   const g=new T.BufferGeometry();g.setIndex(coarse);g.setAttribute('position',m.geometry.attributes.position);
   const proxy=new T.Mesh(g,occMat);blockers.add(proxy);return {m,proxy};
  });
- const uniforms={};
+ const uniforms={dusk};
  for(const [k,value] of Object.entries({clock:0,field:volumeNoise(),sun,eye:new T.Vector3(),ahead:new T.Vector3(),rightAxis:new T.Vector3(),upAxis:new T.Vector3(),solar:new T.Vector2(),aspect:1,brightness:1,clouds:volume.texture,blocked:mask.texture,clipPlanes:new T.Vector2()}))uniforms[k]={value};
  quad(compute,uniforms,volumeGL,{defines:{STEPS:low?14:24}});
  const layer=quad(scene,uniforms,layerGL,{transparent:true,depthTest:true});
