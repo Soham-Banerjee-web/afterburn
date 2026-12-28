@@ -19,7 +19,7 @@ The jet levels out when you release the controls. The assisted flight model is d
 
 ## Browser requirements
 
-Use a current browser with WebGL 2 and hardware acceleration. Landscape orientation gives a wider field of view on a phone. Audio starts after launch. Fullscreen is available on supported browsers.
+Use a current browser. WebGL 2 with hardware acceleration gives the best results. A lower-detail software renderer starts automatically when WebGL is unavailable. Landscape orientation gives a wider field of view on a phone. Audio starts after launch. Fullscreen is available on supported browsers.
 
 ## Run from source
 
@@ -33,6 +33,7 @@ Use a new dedicated public repository. Upload the contents of this folder at its
 
 - `flight.js` handles flight dynamics, AI, damage, weapon guidance and the camera.
 - `world.js` generates island meshes, height queries, cloud layers and sea and sky shaders.
+- `software.js` renders the same 3D scene using Canvas 2D when WebGL is unavailable.
 - `jet.js` builds the aircraft geometry and engine plumes.
 - `effects.js` manages particles, tracers and Web Audio.
 - `hud.js` draws flight instruments and enemy indicators.

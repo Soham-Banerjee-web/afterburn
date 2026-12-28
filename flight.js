@@ -1,3 +1,4 @@
+import {SoftwareRenderer} from './software.js';
 import * as T from './three.lib.js';
 import {makeWorld} from './world.js';
 import {airframe,engines} from './jet.js';
@@ -11,9 +12,10 @@ export class Flight{
  constructor(canvas,sound,low){
   this.sound=sound;
   const scene=this.scene=new T.Scene();
-  this.renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance'});
+  const context=canvas.getContext('webgl2',{antialias:!low,powerPreference:'high-performance',alpha:false});
+  this.renderer=context?new T.WebGLRenderer({canvas,context,antialias:!low}):new SoftwareRenderer(canvas);
   this.camera=new T.PerspectiveCamera(59,1,.6,35000);
-  this.world=makeWorld(scene,low);
+  this.world=makeWorld(scene,low||!context);
   this.fx=effects(scene);
   this.player=airframe();scene.add(this.player);
   this.exhaust=engines(this.player);

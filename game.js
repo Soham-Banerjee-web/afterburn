@@ -104,7 +104,7 @@ function launch(){
   try{
    if(!game)game=new Flight($('sky'),sound,touch);
    game.start(free);resize();game.tick(1/60,input);game.render();hud(ctx,game,touch);resume();
-  }catch(err){console.error(err);home();$('status').textContent='WebGL 2 required. Enable hardware acceleration and reload.'}
+  }catch(err){console.error(err);home();$('status').textContent='Graphics unavailable. Reload in a current browser.'}
  }));
 }
 $('launch').onclick=launch;$('launch').disabled=false;
