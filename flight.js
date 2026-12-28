@@ -1,0 +1,233 @@
+import * as T from './three.lib.js';
+import {makeWorld} from './world.js';
+import {airframe,engines} from './jet.js';
+import {effects} from './effects.js';
+const V=T.Vector3,clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
+const dir=(h,p=0)=>new V(Math.sin(h)*Math.cos(p),Math.sin(p),-Math.cos(h)*Math.cos(p));
+const angle=a=>Math.atan2(Math.sin(a),Math.cos(a));
+const bearing=v=>Math.atan2(v.x,-v.z);
+const approach=(old,val,rate,dt)=>old+(val-old)*(1-Math.exp(-rate*dt));
+export class Flight{
+ constructor(canvas,sound,low){
+  this.sound=sound;
+  const scene=this.scene=new T.Scene();
+  this.renderer=new T.WebGLRenderer({canvas,antialias:!low,powerPreference:'high-performance'});
+  this.camera=new T.PerspectiveCamera(59,1,.6,35000);
+  this.world=makeWorld(scene,low);
+  this.fx=effects(scene);
+  this.player=airframe();scene.add(this.player);
+  this.exhaust=engines(this.player);
+  this.trails=[this.fx.trail(),this.fx.trail()];
+  const prototype=airframe(true);
+  this.foes=Array.from({length:5},(_,id)=>{
+   const jet=prototype.clone();scene.add(jet);jet.scale.setScalar(2.15);
+   return {jet,id,p:jet.position,v:new V(),exhaust:engines(jet),trail:this.fx.trail()};
+  });
+ }
+ resize(w,h,dpr){
+  this.renderer.setPixelRatio(dpr);
+  this.renderer.setSize(w,h,false);
+  this.camera.aspect=w/h;
+  this.camera.fov=w<h?70:58;this.camera.updateProjectionMatrix();
+ }
+ start(free){
+  this.fx.reset();
+  this.foes.forEach(e=>e.jet.visible=false);
+  Object.assign(this,{free,p:new V(0,1520,0),forward:dir(0),yaw:0,pitch:0,roll:0,speed:210,
+    time:0,wave:0,score:0,kills:0,health:100,heat:0,jammed:false,gun:0,cool:0,
+    lock:0,target:null,enemies:[],shots:[],flash:0,hit:0,notice:'',timer:0,finish:null,
+    delay:0,interval:0,distance:0,tracking:false,warning:false,camRoll:0,boost:false});
+  this.player.visible=true;
+  this.world.update(this.p,0);
+  if(!free)this.newWave();
+ }
+ tell(str,time=1.6){this.notice=str;this.timer=time}
+ newWave(){
+  this.wave++;this.interval=0;this.health=Math.min(100,this.health+22);
+  const right=dir(this.yaw+Math.PI/2);
+  this.enemies=this.foes.slice(0,2+this.wave);
+  for(const e of this.enemies){
+   const i=e.id;
+   e.p.copy(this.p).addScaledVector(dir(this.yaw),[620,1080,1280,1480,1720][i]).addScaledVector(right,[0,-336,418,-750,790][i]);
+   e.p.y=Math.max(this.world.ground(e.p)+320,clamp(this.p.y+[18,124,-76,-117,152][i],560,4000));
+   Object.assign(e,{yaw:this.yaw+[0,.34,-.24,2.9,-3][i],pitch:0,bank:0,hp:4,age:0,next:3+i*.82,pass:0,smoke:0});
+   e.v.copy(dir(e.yaw)).multiplyScalar(160);
+   e.jet.visible=true;e.trail(e.p,0,true);
+  }
+  if(this.wave>1)this.tell('WAVE 0'+this.wave+'   /   ARMOR RESTORED',2.2);
+ }
+ destroy(e,missile){
+  e.jet.visible=false;e.trail(e.p,0,true);this.enemies.splice(this.enemies.indexOf(e),1);
+  this.fx.boom(e.p,1.15);this.sound.fx(410,1.7,2.4);
+  const pts=(missile?500:650)+(this.tracking?0:150);this.score+=pts;this.kills++;
+  this.tell('SPLASH   +'+pts);
+  if(!this.enemies.length)this.interval=3.3;
+ }
+ end(reason){
+  if(this.finish)return;
+  this.finish=reason;this.delay=reason==='Mission complete'?1:1.65;
+  if(reason!=='Mission complete'){
+   this.player.visible=false;this.fx.boom(this.p,.28);this.sound.fx(460,2,3);
+  }
+ }
+ fly(dt,input){
+  const {keys,x,y}=input,held=(...codes)=>codes.some(k=>keys.has(k));
+  let turn=clamp(x+held('ArrowRight','KeyD')-held('ArrowLeft','KeyA'));
+  let pull=clamp(y+held('ArrowUp','KeyW')-held('ArrowDown','KeyS'));
+  this.tracking=held('KeyE')&&!!this.target;
+  if(this.tracking){
+   const a=this.target.p.clone().sub(this.p).addScaledVector(this.target.v,.25);
+   turn=clamp(angle(bearing(a)-this.yaw)*2.35);
+   pull=clamp((Math.atan2(a.y,Math.hypot(a.x,a.z))-this.pitch)*3.8);
+   const ground=this.world.ground(this.p.clone().addScaledVector(this.forward,395));
+   if(this.p.y<ground+205)pull=Math.max(pull,.85);
+  }
+  this.boost=held('ShiftLeft','ShiftRight');
+  const speed=held('KeyB')?122:this.boost?341:218;
+  this.speed=approach(this.speed,speed-24*Math.sin(this.pitch),.86,dt);
+  this.roll=approach(this.roll,-turn*1.14,4.65,dt);
+  this.yaw-=Math.sin(this.roll)*dt*(.82+68/this.speed);
+  this.pitch=clamp(this.pitch+pull*dt*.76,-1.18,1.18);
+  if(Math.abs(pull)<.06&&!this.tracking)this.pitch=approach(this.pitch,0,1.47,dt);
+  if(this.p.y>4800)this.pitch=Math.min(this.pitch,(5100-this.p.y)*.0018);
+  this.forward=dir(this.yaw,this.pitch);
+  this.p.addScaledVector(this.forward,this.speed*dt);
+  this.distance+=this.speed*dt;
+  this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
+  this.exhaust(this.speed,this.time);
+  for(let i=0;i<2;i++){
+   const pos=new V(i?6.34:-6.34,.12,3.13).applyQuaternion(this.player.quaternion).add(this.p);
+   this.trails[i](pos,.1+.46*Math.abs(this.roll)+(this.boost?.21:0));
+  }
+  const h=this.world.ground(this.p);
+  this.warning=this.p.y-h<140||this.p.y+this.forward.y*340<this.world.ground(this.p.clone().addScaledVector(this.forward,340))+60;
+  if(this.p.y<h+3)this.end(h>0?'Terrain impact':'Water impact');
+ }
+ enemiesStep(dt){
+  let best=null,rank=-Infinity;
+  for(const e of this.enemies){
+   e.age+=dt;e.next-=dt;e.pass-=dt;e.smoke-=dt;
+   const delta=this.p.clone().sub(e.p),d=delta.length(),chase=delta.clone().addScaledVector(this.forward,this.speed*.9);
+   if(d<300&&e.pass<=0)e.pass=3.7;
+   const peel=(e.id%2?1:-1);
+   let bank=0;
+   if(e.age<4.6&&e.id<3)bank=Math.sin(e.age*1.8+e.id)*.17;
+   else if(e.pass>0)bank=peel*.38;
+   else bank=clamp(angle(bearing(chase)-e.yaw)*1.45+Math.sin(e.age*1.4+e.id)*.22);
+   e.bank=approach(e.bank,bank,2.7,dt);
+   e.yaw+=e.bank*(.44+this.wave*.048)*dt;
+   const ahead=e.p.clone().addScaledVector(e.v,1.8);
+   const targetY=Math.max(this.world.ground(ahead)+240,clamp(this.p.y+100*Math.sin(e.age*.66+e.id*2),450,4600));
+   e.pitch=approach(e.pitch,clamp((targetY-e.p.y)*.00165,-.48,.73),2,dt);
+   e.v.copy(dir(e.yaw,e.pitch)).multiplyScalar(d>1150?Math.max(275,this.speed+65):154+this.wave*11+e.id*5);
+   e.p.addScaledVector(e.v,dt);e.p.y=Math.max(e.p.y,this.world.ground(e.p)+68);
+   e.jet.rotation.set(e.pitch,-e.yaw,-e.bank*1.1,'YXZ');e.exhaust(280,this.time);
+   e.trail(e.p,.32);
+   if(e.hp<=2&&e.smoke<=0){this.fx.spawn('smoke',e.p,new V(0,9,0),1.3,21,0x303942);e.smoke=.067}
+   if(e.next<=0&&d>260&&d<1700&&e.v.clone().normalize().dot(delta.normalize())>.84){
+    const aim=this.p.clone().addScaledVector(this.forward,this.speed*d/940).sub(e.p).normalize();
+    this.shoot(e.p,aim.multiplyScalar(940),'hostile');
+    e.next=3+Math.random()*2-this.wave*.3;
+   }
+   e.range=e.p.distanceTo(this.p);
+   e.dot=e.p.clone().sub(this.p).normalize().dot(this.forward);
+   const weight=e.dot-e.range*.000089+(e===this.target?(this.tracking?3:.039):0);
+   if(weight>rank){best=e;rank=weight}
+  }
+  if(this.target!==best)this.lock=0;
+  this.target=best;
+  const old=this.lock;
+  this.lock=best&&best.dot>.935&&best.range<2350?Math.min(1,this.lock+dt*2.24):0;
+  if(this.lock===1&&old<1)this.sound.fx(1040,.16,.17,true);
+ }
+ shoot(start,v,type,enemy=null){
+  const missile=type==='missile',hostile=type==='hostile';
+  const shot=this.fx.spawn('bolt',start,v,missile?5:2.15,missile?10:hostile?39:28,hostile?0xff4520:0xffed9f,missile?1.2:hostile?1.6:.49);
+  this.shots.push({shot,type,enemy,smoke:0});
+ }
+ weapons(dt,input){
+  this.gun-=dt;this.cool=Math.max(0,this.cool-dt);
+  this.heat=Math.max(0,this.heat-dt*.23);
+  if(this.heat<.26)this.jammed=false;
+  const target=this.target;
+  if((input.keys.has('Space')||input.tap)&&!this.jammed&&this.gun<=0){
+   const v=this.forward.clone();
+   if(target&&target.dot>.986&&target.range<1590){
+    const line=target.p.clone().sub(this.p);
+    const lead=line.length()/(1300-target.v.dot(v));
+    v.copy(line.addScaledVector(target.v,lead)).normalize();
+   }
+   const muzzle=new V(this.time%.2>.1?1.5:-1.5,.06,-2).applyQuaternion(this.player.quaternion).add(this.p);
+   this.shoot(muzzle,v.multiplyScalar(1300),'cannon');
+   this.fx.spawn('flash',muzzle,v.clone().multiplyScalar(.16),.066,3,0xffab4f);
+   this.sound.fx(1300,.19,.92);this.gun=.084;this.heat+=.055;
+   if(this.heat>=1)this.jammed=true;
+  }
+  if(input.rocket&&this.cool<=0){
+   if(this.lock===1){
+    const rail=new V(-4,-.45,0).applyQuaternion(this.player.quaternion).add(this.p);
+    this.shoot(rail,this.forward.clone().multiplyScalar(730),'missile',target);
+    this.sound.fx(2400,.82,1.27);this.cool=3.6;
+   }else if(input.rocket)this.tell('HOLD TARGET IN SIGHT',1.1);
+  }
+  input.tap=input.rocket=false;
+ }
+ ballistics(dt){
+  for(let i=this.shots.length-1;i>=0;i--){
+   const {shot,enemy,type}=this.shots[i],{mesh,v}=shot,p=mesh.position;
+   if(shot.age>=shot.life){this.shots.splice(i,1);continue}
+   if(enemy&&enemy.hp>0){
+    const aim=enemy.p.clone().addScaledVector(enemy.v,.042).sub(p).normalize();
+    v.lerp(aim.multiplyScalar(820),Math.min(1,dt*10));
+    mesh.quaternion.setFromUnitVectors(new V(0,0,1),v.clone().normalize());
+    this.fx.spawn('smoke',p,new V(),.64,15,0xf5f2ec);
+    this.fx.spawn('flash',p,new V(),.09,22,0xff9334);
+   }
+   const hit=q=>{
+    const rel=q.clone().sub(p),t=clamp(rel.dot(v)/v.lengthSq(),-dt,0);
+    return rel.addScaledVector(v,-t).length();
+   };
+   if(p.y<=this.world.ground(p)){shot.age=shot.life;this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda)}
+   else if(type==='hostile'){
+    if(hit(this.p)<27){
+     shot.age=shot.life;this.flash=.45;this.health=Math.max(0,this.health-14);
+     this.sound.fx(800,.46,1.6);if(!this.health)this.end('Shot down');
+    }
+   }else{
+    for(const e of this.enemies)if(hit(e.p)<(enemy?37:22)){
+     this.hit=.21;shot.age=shot.life;e.hp-=enemy?4:1;
+     if(e.hp<=0)this.destroy(e,!!enemy);
+     else{this.fx.spawn('flash',e.p,new V(),.2,72,0xffce78);this.sound.fx(280,.12,.6)}
+     break;
+    }
+   }
+   if(shot.age>=shot.life)this.shots.splice(i,1);
+  }
+ }
+ tick(dt,input){
+  this.time+=dt;this.flash=Math.max(0,this.flash-dt);this.hit=Math.max(0,this.hit-dt);this.timer-=dt;
+  this.fx.tick(dt);
+  if(this.finish){this.delay-=dt;return}
+  this.fly(dt,input);this.world.update(this.p,this.time);
+  this.camRoll=approach(this.camRoll,this.roll*.32,3.5,dt);
+  if(this.free||this.finish)return;
+  if(this.interval>0){
+   this.interval-=dt;
+   if(this.interval<=0){
+    if(this.wave===3){this.end('Mission complete');return}
+    this.newWave();
+   }
+  }
+  this.enemiesStep(dt);this.weapons(dt,input);this.ballistics(dt);
+ }
+ render(){
+  const c=this.camera,portrait=c.aspect<1;
+  const depth=portrait?Math.max(27,14/c.aspect):Math.max(20,31/c.aspect);
+  const lift=depth*(portrait?.196:.285);
+  const offset=new V(0,lift,depth).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
+  c.position.copy(this.p).add(offset);
+  const shake=this.flash*.032;
+  c.rotation.set(this.pitch-(portrait?.10:.11)+Math.sin(this.time*54)*shake,-this.yaw+Math.cos(this.time*49)*shake,this.camRoll,'YXZ');
+  this.renderer.render(this.scene,c);
+ }
+}

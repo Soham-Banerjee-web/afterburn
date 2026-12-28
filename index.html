@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#07121f">
+<title>Afterburn • Fighter Jet Simulator</title>
+<meta name="description" content="Fly a twin-engine fighter across the Kestrel Islands. Take on three waves of enemy jets or explore in free flight. Play with a keyboard or touchscreen.">
+<link rel="icon" href="mark.svg">
+<link rel="preload" as="image" href="assets/skies.webp">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg style="position:absolute;width:0;height:0" xmlns="http://www.w3.org/2000/svg">
+<symbol id="audio" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></symbol>
+<symbol id="mute" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+<symbol id="shrink" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></symbol>
+<symbol id="target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 1v6m0 10v6M1 12h6m10 0h6"/><circle cx="12" cy="12" r="1"/></symbol>
+<symbol id="plane" viewBox="0 0 24 24"><path d="M10 14 2 17v-3l8-5V4q2-5 4 0v5l8 5v3l-8-3v5l3 2v1l-5-1-5 1v-1l3-2z" transform="rotate(42 12 12)"/></symbol>
+<symbol id="pad" viewBox="0 0 24 24"><path d="M8 6q-4-1-5 4L1.6 17q.2 4 3 2l3.6-3.5h7.6l3.6 3.5q3 2 3-2L21 10q-1-5-5-4zM5.3 11H10M7.65 8.65v4.7M15 12h.4m2-2.3h.4"/></symbol>
+<symbol id="trophy" viewBox="0 0 24 24"><path d="M6 3h12q0 12-6 12T6 3zm0 2H2q0 7 6 7m10-7h4q0 7-6 7m-4 3v5m-5 1h10"/></symbol>
+<symbol id="arrows" viewBox="0 0 32 24"><path fill="currentColor" stroke="none" d="M0 3h6l7 9-7 9H0l7-9zm10 0h6l7 9-7 9h-6l7-9zm10 0h6l6 9-6 9h-6l6-9z"/></symbol>
+<symbol id="stop" viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14m0-14L5 19"/></symbol>
+<symbol id="rocket" viewBox="0 0 24 24"><path d="M9.5 17V7L12 1l2.5 6v10zM9 12l-3 5v3l4-3m5-5 3 5v3l-4-3m-2 2v4" transform="rotate(40 12 12)"/></symbol>
+</svg>
+<canvas id="sky"></canvas><canvas id="hud"></canvas>
+<div id="home">
+  <div class="art"></div><div class="shade"></div><div class="sparks"></div>
+  <header><img src="mark.svg" alt=""><span></span>FLIGHT SIMULATOR</header>
+  <main>
+    <h1>Afterburn</h1>
+    <div class="modes">
+      <button id="combat" aria-pressed="true"><svg><use href="#target"/></svg>Dogfight</button>
+      <button id="explore" aria-pressed="false"><svg><use href="#plane"/></svg>Free flight</button>
+    </div>
+    <p id="desc">Eliminate three waves of enemy fighters.</p>
+    <button id="launch" class="primary" disabled>Launch<svg><use href="#arrows"/></svg></button>
+    <div id="status" role="status"></div>
+  </main>
+  <footer><button id="guide"><svg><use href="#pad"/></svg>Controls</button>
+  <div class="score"><svg><use href="#trophy"/></svg>Best score <strong id="best">000000</strong></div></footer>
+</div>
+<nav>
+  <button id="sound" title="Mute sound" aria-label="Mute sound"><svg><use href="#audio"/></svg></button>
+  <button id="screen" title="Fullscreen" aria-label="Fullscreen"><svg><use href="#expand"/></svg></button>
+  <button id="pause" hidden title="Pause" aria-label="Pause"><svg><use href="#stop"/></svg></button>
+</nav>
+<div id="touch" hidden>
+  <div id="stick"><i></i></div>
+  <button data-key="ShiftLeft" id="boost">Boost</button>
+  <button data-key="KeyB" id="brake">Brake</button>
+  <div id="weapons">
+    <button data-key="KeyE" id="track">Track</button>
+    <button data-key="KeyF" id="missile"><svg><use href="#rocket"/></svg><span>Missile</span></button>
+    <button data-key="Space" id="fire"><svg><use href="#target"/></svg>Fire</button>
+  </div>
+</div>
+<div id="overlay" hidden>
+  <section role="dialog" aria-modal="true" aria-labelledby="caption">
+    <div class="eyebrow">Afterburn &nbsp; / &nbsp; <span id="sub"></span></div>
+    <h2 id="caption"></h2>
+    <div id="info"></div>
+    <div id="actions"></div>
+  </section>
+</div>
+<script type="module" src="game.js"></script>
+</body></html>
