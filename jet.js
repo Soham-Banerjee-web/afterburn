@@ -11,6 +11,45 @@ export function flare(color,size,opacity=1){
  let m=new T.Sprite(new T.SpriteMaterial({map:glow,color,opacity,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
  m.scale.setScalar(size);return m;
 }
+// The shader uses different finishes on the canopy, painted skin and exhaust petals.
+function finish(){
+ const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.39,roughness:.49});
+ mat.onBeforeCompile=shader=>{
+  shader.vertexShader='varying vec3 airPos;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nairPos = position;');
+  shader.fragmentShader='varying vec3 airPos;\n'+shader.fragmentShader
+   .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
+    vec3 q=airPos;
+    float glass=step(.89,q.y)*step(q.z,-1.29)*step(abs(q.x),.59);
+    float nozzle=step(4.84,q.z)*step(abs(abs(q.x)-.92),.75)*step(q.y,.75);
+    float paint=step(.65,diffuseColor.r);
+    metalnessFactor=mix(mix(.38,.84,nozzle),.09,max(glass,paint));
+    roughnessFactor=mix(mix(.48,.31,nozzle),.115,glass);
+    vec2 grid=abs(fract(vec2(abs(q.x)*1.84+q.z*.21,q.z*.86+abs(q.x)*.32))-.5);
+    float seam=(1.-smoothstep(.004,.018,min(grid.x,grid.y)))*(1.-glass)*(1.-paint);
+    diffuseColor.rgb*=1.-.24*seam;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.014,.039,.059),glass);
+   `)
+   .replace('#include <opaque_fragment>',`
+    vec3 R=inverseTransformDirection(reflect(-normalize(vViewPosition),normal),viewMatrix);
+    vec3 sky=mix(vec3(.035,.062,.081),vec3(.42,.59,.79),smoothstep(-.24,.32,R.y));
+    float spec=pow(max(0.,dot(R,normalize(vec3(.49,.276,-.93)))),mix(95.,14.,roughnessFactor));
+    float rim=pow(1.-abs(dot(normal,normalize(vViewPosition))),3.);
+    vec3 env=sky*.55+vec3(1.,.58,.25)*spec*2.45;
+    outgoingLight+=env*(.1+metalnessFactor*.34+rim*.46+glass*.44)*(1.-roughnessFactor);
+    outgoingLight+=vec3(.2,.035,.002)*paint;
+    #include <opaque_fragment>`);
+ };
+ return mat;
+}
+export const cannonMount=(side)=>new V(4.05*side,.29,-1.27);
+export function cannonPorts(plane){
+ return [-1,1].map(side=>{
+  const port=plane.getObjectByName('port'+side);
+  const flash=flare(0xff9830,2.22,0),core=flare(0xffedab,.92,0);
+  flash.position.z=-.12;core.position.z=-.18;port.add(flash,core);
+  return {port,flash,core,side,lit:0};
+ });
+}
 // Airframe coordinates are in metres. The nose faces local -Z.
 export function airframe(hostile=false){
  const plane=new T.Group(),parts=[],lines=[],orange=hostile?0xec3029:0xff6221;
@@ -72,12 +111,17 @@ export function airframe(hostile=false){
   stripe(fin(2.87,4.11),fin(2.67,5.21),.078,0x202937);
   stripe(fin(2.67,5.21),fin(.26,4.92),.076,0x202838);
   for(let j=0;j<7;j++)stripe(pt(.19,2+j*.18,.685-j*.018),pt(.55,2+j*.18,.69-j*.018),.07,0x273341);
+  const port=new T.Group();port.name='port'+s;port.position.copy(cannonMount(s));plane.add(port);
+  // Visible, fixed forward-firing wing-root gun pods. The port transform is also the barrel tip.
+  const tube=(z,r,length,col)=>add(new T.CylinderGeometry(r,r,length,12).rotateX(Math.PI/2).translate(port.position.x,port.position.y,z+1.17),col);
+  tube(-1.94,.084,1,0x293444);tube(-2.345,.116,.19,0x171e29);tube(-2.16,.099,.066,0x959ba2);
+  loft(port.position.x,[[-.33,.29,.126,.13],[-.01,.25,.224,.204,0x4e5a65],[1.23,.21,.222,.19,0x607183],[1.97,.12,.065,.045,0x424e59]],12);
   if(!hostile){
    loft(3.92*s,[[-.8,-.33,.01,.01],[.15,-.33,.119,.119,0x202632],[2.55,-.33,.119,.119,0xadb6bf],[2.71,-.33,.1,.1,orange]],8);
    const light=flare(s>0?0x27ffae:0xff2620,.7);light.position.set(...pt(6.43,2.73,.18));plane.add(light);
   }
  }
- const body=new T.Mesh(T.mergeGeometries(parts),new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,specular:0x434852,shininess:22}));
+ const body=new T.Mesh(T.mergeGeometries(parts),finish());
  plane.add(body);
  return plane;
 }

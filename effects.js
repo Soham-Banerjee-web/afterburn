@@ -14,10 +14,28 @@ export function effects(scene){
    else if(kind==='bolt')mesh=new T.Mesh(streak,new T.MeshBasicMaterial());
    else mesh=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,blending:kind==='smoke'?T.NormalBlending:T.AdditiveBlending}));
   }
-  scene.add(mesh);mesh.material.color.set(color);mesh.material.opacity=1;mesh.position.copy(p);
+  mesh.visible=true;scene.add(mesh);mesh.material.color.set(color);mesh.material.opacity=1;mesh.position.copy(p);
   mesh.scale.setScalar(size);
   if(kind==='bolt'){mesh.scale.set(width,width,size);mesh.quaternion.setFromUnitVectors(Y,v.clone().normalize())}
   const a={kind,mesh,v,age:0,size,life,bin};active.push(a);return a;
+ }
+ // The projectile is a point. Its luminous streak occupies only the path already travelled.
+ function tracer(origin,v,hostile){
+  const a=spawn('bolt',origin,v,2.15,.01,hostile?0xff5826:0xffd974,hostile?.32:.088);
+  a.tip=origin.clone();a.prev=origin.clone();a.hostile=hostile;a.mesh.visible=false;
+  return a;
+ }
+ function advanceRound(a,dt){
+  const {v,tip,mesh,prev}=a;
+  prev.copy(tip);
+  const drag=Math.exp(-.185*dt);
+  tip.addScaledVector(v,(1-drag)/.185);tip.y-=4.905*dt*dt;
+  v.multiplyScalar(drag);v.y-=9.81*dt;
+  const dir=v.clone().normalize(),length=Math.min(a.age*(a.hostile?920:1040),.032*v.length());
+  mesh.position.copy(tip).addScaledVector(dir,-length*.5);
+  mesh.quaternion.setFromUnitVectors(Y,dir);
+  const width=a.hostile?.31:Math.min(.44,.064+a.age*.9);
+  mesh.scale.set(width,width,length);mesh.visible=true;
  }
  function boom(p,r=1){
   spawn('flash',p,new V(),.44,330*r,0xff9a41);
@@ -29,6 +47,44 @@ export function effects(scene){
    if(i%3===0)spawn('smoke',p,v.clone().multiplyScalar(.43),2+Math.random()*1.9,93*r,0x2a292c);
    spawn('bolt',p,v.clone().multiplyScalar(1.65),.4+Math.random()*.5,11*r,0xffbc56,r*.65);
   }
+ }
+ // Each sample retains the original wingtip position as the jet flies away.
+ // Two helical filaments circulate in opposite senses on the left and right wings.
+ function vortex(side){
+  const path=[],length=38;
+  const lines=[0,1,2].map(index=>{
+   const geo=new T.BufferGeometry();
+   geo.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(length*3),3));
+   const line=new T.Line(geo,new T.LineBasicMaterial({color:0xe4f6ff,transparent:true,depthWrite:false}));
+   line.frustumCulled=false;line.visible=false;scene.add(line);return line;
+  });
+  const clear=()=>{path.length=0;for(const l of lines)l.visible=false};
+  trails.push(clear);
+  return (point,strength,rotation,dt)=>{
+   for(const sample of path)sample.age+=dt;
+   if(!path.length&&strength<.035)return;
+   if(!path.length||path[0].age>.012)path.unshift({point,age:0,strength,rotation:rotation.clone()});
+   if(path.length>length)path.pop();
+   if(!path.some(q=>q.strength>.035&&q.age<.72)){clear();return}
+   const peak=Math.max(...path.map(q=>q.strength*Math.exp(-q.age*7)));
+   lines.forEach((line,j)=>{
+    const pos=line.geometry.attributes.position;
+    for(let i=0;i<path.length;i++){
+     const sample=path[i],t=sample.age,phase=t*29*side+j*Math.PI;
+     const radius=j===0?0:Math.min(.92,t*2.65)*sample.strength;
+     const p=new V(radius*Math.cos(phase)-side*t*.58,radius*Math.sin(phase)-t*1.16,0)
+      .applyQuaternion(sample.rotation).add(sample.point);
+     pos.setXYZ(i,p.x,p.y,p.z);
+    }
+    line.visible=peak>.018;line.material.opacity=peak*(j===0?.88:.48);
+    line.geometry.setDrawRange(0,path.length);pos.needsUpdate=true;
+   });
+   if(strength>.08&&path[0].age===0){
+    const velocity=new V(-side*1.9,-2.8,3).applyQuaternion(rotation);
+    const mist=spawn('mist',point,velocity,.42,1.24,0xd3edfc);
+    mist.strength=strength;mist.mesh.material.opacity=strength*.09;
+   }
+  };
  }
  function trail(){
   const a=new Float32Array(28*3),geo=new T.BufferGeometry();
@@ -49,18 +105,25 @@ export function effects(scene){
    const a=active[i],{kind,mesh,v,bin}=a;
    a.age+=dt;const u=a.age/a.life;
    if(u>=1){scene.remove(mesh);bin.push(mesh);active.splice(i,1);continue}
+   if(a.tip){advanceRound(a,dt);continue}
    mesh.position.addScaledVector(v,dt);
+   if(kind==='smoke'){
+    v.x+=(7-v.x)*dt*.69;v.z+=(-3-v.z)*dt*.48;
+    v.y+=(11-v.y)*dt*.8;mesh.material.rotation+=dt*.29;
+   }else if(kind==='flame'){v.multiplyScalar(Math.exp(-2.15*dt));v.y+=28*dt}
    if(kind==='debris'){
     v.y-=50*dt;mesh.rotation.x+=dt*6;mesh.rotation.y+=dt*3;
     if(u<.73&&Math.random()<dt*29)spawn('smoke',mesh.position,new V(0,6,0),1.29,18,0x353034);
     if(u<.42)spawn('flame',mesh.position,new V(),.15,15,0xff6921);
+   }else if(kind==='mist'){
+    mesh.material.opacity=a.strength*(1-u)**2*.11;mesh.scale.setScalar(.76+u*2.35);
    }else if(kind!=='bolt'){
     mesh.material.opacity=(1-u)*(kind==='smoke'?.77:1);
     mesh.scale.setScalar(a.size*(kind==='flash'?1.1-u*.56:.65+u*1.6));
    }
   }
  }
- return {spawn,boom,trail,tick,reset(){tick(200);trails.forEach(f=>f())}};
+ return {spawn,boom,trail,vortex,tracer,tick,reset(){tick(200);trails.forEach(f=>f())}};
 }
 // Web Audio engine wash, cannon bursts and short cockpit signals.
 export class AudioBus{

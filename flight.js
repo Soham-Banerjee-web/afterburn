@@ -1,7 +1,7 @@
 import {SoftwareRenderer} from './software.js';
 import * as T from './three.lib.js';
 import {makeWorld} from './world.js';
-import {airframe,engines} from './jet.js';
+import {airframe,engines,cannonPorts} from './jet.js';
 import {effects} from './effects.js';
 const V=T.Vector3,clamp=(v,a=-1,b=1)=>Math.max(a,Math.min(b,v));
 const dir=(h,p=0)=>new V(Math.sin(h)*Math.cos(p),Math.sin(p),-Math.cos(h)*Math.cos(p));
@@ -15,15 +15,15 @@ export class Flight{
   const context=canvas.getContext('webgl2',{antialias:!low,powerPreference:'high-performance',alpha:false});
   this.renderer=context?new T.WebGLRenderer({canvas,context,antialias:!low}):new SoftwareRenderer(canvas);
   this.camera=new T.PerspectiveCamera(59,1,.6,35000);
-  this.world=makeWorld(scene,low||!context);
+  this.world=makeWorld(scene,low||!context,!!context);
   this.fx=effects(scene);
   this.player=airframe();scene.add(this.player);
-  this.exhaust=engines(this.player);
-  this.trails=[this.fx.trail(),this.fx.trail()];
+  this.exhaust=engines(this.player);this.ports=cannonPorts(this.player);
+  this.trails=[this.fx.vortex(-1),this.fx.vortex(1)];
   const prototype=airframe(true);
   this.foes=Array.from({length:5},(_,id)=>{
    const jet=prototype.clone();scene.add(jet);jet.scale.setScalar(2.15);
-   return {jet,id,p:jet.position,v:new V(),exhaust:engines(jet),trail:this.fx.trail()};
+   return {jet,id,ports:cannonPorts(jet),p:jet.position,v:new V(),exhaust:engines(jet),trail:this.fx.trail()};
   });
  }
  resize(w,h,dpr){
@@ -33,7 +33,10 @@ export class Flight{
   this.camera.fov=w<h?70:58;this.camera.updateProjectionMatrix();
  }
  start(free){
-  this.fx.reset();
+  this.fx.reset();this.barrel=0;
+  for(const m of [this,...this.foes])for(const port of m.ports){
+   port.lit=0;port.flash.material.opacity=port.core.material.opacity=0;
+  }
   this.foes.forEach(e=>e.jet.visible=false);
   Object.assign(this,{free,p:new V(0,1520,0),forward:dir(0),yaw:0,pitch:0,roll:0,speed:210,
     time:0,wave:0,score:0,kills:0,health:100,heat:0,jammed:false,gun:0,cool:0,
@@ -99,7 +102,8 @@ export class Flight{
   this.exhaust(this.speed,this.time);
   for(let i=0;i<2;i++){
    const pos=new V(i?6.34:-6.34,.12,3.13).applyQuaternion(this.player.quaternion).add(this.p);
-   this.trails[i](pos,.1+.46*Math.abs(this.roll)+(this.boost?.21:0));
+   const turnLoad=Math.hypot(Math.sin(this.roll),pull*.79)*this.speed/218;
+   this.trails[i](pos,clamp((turnLoad-.49)*2.3,0,1),this.player.quaternion,dt);
   }
   const h=this.world.ground(this.p);
   this.warning=this.p.y-h<140||this.p.y+this.forward.y*340<this.world.ground(this.p.clone().addScaledVector(this.forward,340))+60;
@@ -128,7 +132,8 @@ export class Flight{
    if(e.hp<=2&&e.smoke<=0){this.fx.spawn('smoke',e.p,new V(0,9,0),1.3,21,0x303942);e.smoke=.067}
    if(e.next<=0&&d>260&&d<1700&&e.v.clone().normalize().dot(delta.normalize())>.84){
     const aim=this.p.clone().addScaledVector(this.forward,this.speed*d/940).sub(e.p).normalize();
-    this.shoot(e.p,aim.multiplyScalar(940),'hostile');
+    const gun=e.ports[e.id%2];gun.lit=.055;
+    this.shoot(gun.port.getWorldPosition(new V()),aim.multiplyScalar(940),'hostile');
     e.next=3+Math.random()*2-this.wave*.3;
    }
    e.range=e.p.distanceTo(this.p);
@@ -144,7 +149,7 @@ export class Flight{
  }
  shoot(start,v,type,enemy=null){
   const missile=type==='missile',hostile=type==='hostile';
-  const shot=this.fx.spawn('bolt',start,v,missile?5:2.15,missile?10:hostile?39:28,hostile?0xff4520:0xffed9f,missile?1.2:hostile?1.6:.49);
+  const shot=missile?this.fx.spawn('bolt',start,v,5,10,0xffed9f,1.2):this.fx.tracer(start,v,hostile);
   this.shots.push({shot,type,enemy,smoke:0});
  }
  weapons(dt,input){
@@ -153,15 +158,11 @@ export class Flight{
   if(this.heat<.26)this.jammed=false;
   const target=this.target;
   if((input.keys.has('Space')||input.tap)&&!this.jammed&&this.gun<=0){
-   const v=this.forward.clone();
-   if(target&&target.dot>.986&&target.range<1590){
-    const line=target.p.clone().sub(this.p);
-    const lead=line.length()/(1300-target.v.dot(v));
-    v.copy(line.addScaledVector(target.v,lead)).normalize();
-   }
-   const muzzle=new V(this.time%.2>.1?1.5:-1.5,.06,-2).applyQuaternion(this.player.quaternion).add(this.p);
-   this.shoot(muzzle,v.multiplyScalar(1300),'cannon');
-   this.fx.spawn('flash',muzzle,v.clone().multiplyScalar(.16),.066,3,0xffab4f);
+   const gun=this.ports[this.barrel];this.barrel^=1;gun.lit=.056;
+   gun.flash.visible=gun.core.visible=true;gun.flash.material.opacity=gun.core.material.opacity=1;
+   const muzzle=gun.port.getWorldPosition(new V());
+   const v=new V(0,0,-1040).applyQuaternion(this.player.quaternion).addScaledVector(this.forward,this.speed);
+   this.shoot(muzzle,v,'cannon');
    this.sound.fx(1300,.19,.92);this.gun=.084;this.heat+=.055;
    if(this.heat>=1)this.jammed=true;
   }
@@ -176,7 +177,7 @@ export class Flight{
  }
  ballistics(dt){
   for(let i=this.shots.length-1;i>=0;i--){
-   const {shot,enemy,type}=this.shots[i],{mesh,v}=shot,p=mesh.position;
+   const {shot,enemy,type}=this.shots[i],{mesh,v}=shot,p=shot.tip||mesh.position;
    if(shot.age>=shot.life){this.shots.splice(i,1);continue}
    if(enemy&&enemy.hp>0){
     const aim=enemy.p.clone().addScaledVector(enemy.v,.042).sub(p).normalize();
@@ -186,8 +187,9 @@ export class Flight{
     this.fx.spawn('flash',p,new V(),.09,22,0xff9334);
    }
    const hit=q=>{
-    const rel=q.clone().sub(p),t=clamp(rel.dot(v)/v.lengthSq(),-dt,0);
-    return rel.addScaledVector(v,-t).length();
+    const path=shot.prev?p.clone().sub(shot.prev):v.clone().multiplyScalar(dt);
+    const rel=q.clone().sub(p),t=clamp(rel.dot(path)/Math.max(path.lengthSq(),1e-9),-1,0);
+    return rel.addScaledVector(path,-t).length();
    };
    if(p.y<=this.world.ground(p)){shot.age=shot.life;this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda)}
    else if(type==='hostile'){
@@ -209,6 +211,12 @@ export class Flight{
  tick(dt,input){
   this.time+=dt;this.flash=Math.max(0,this.flash-dt);this.hit=Math.max(0,this.hit-dt);this.timer-=dt;
   this.fx.tick(dt);
+  for(const m of [this,...this.enemies])for(const gun of m.ports){
+   const intensity=Math.min(1,gun.lit*28);
+   gun.flash.material.opacity=intensity;gun.core.material.opacity=intensity;
+   gun.flash.visible=gun.core.visible=intensity>0;
+   gun.lit=Math.max(0,gun.lit-dt);
+  }
   if(this.finish){this.delay-=dt;return}
   this.fly(dt,input);this.world.update(this.p,this.time);
   this.camRoll=approach(this.camRoll,this.roll*.32,3.5,dt);
@@ -230,6 +238,7 @@ export class Flight{
   c.position.copy(this.p).add(offset);
   const shake=this.flash*.032;
   c.rotation.set(this.pitch-(portrait?.10:.11)+Math.sin(this.time*54)*shake,-this.yaw+Math.cos(this.time*49)*shake,this.camRoll,'YXZ');
+  this.world.weather?.(this.renderer,c,this.time);
   this.renderer.render(this.scene,c);
  }
 }
