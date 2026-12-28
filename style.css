@@ -154,3 +154,15 @@ h1{font-size:min(8.4vw,13vh);margin-bottom:3.5vh}
  .art{height:52%;background-position:82% 45%}
  .shade{background:linear-gradient(0deg,#06111e 0%,#091627 47%,transparent 65%,transparent 89%,#0710208c)}
 }
+
+#roll,#loop{left:calc(var(--edge) + 3.42 * var(--unit));bottom:var(--low)}
+#loop{bottom:calc(var(--low) + 1.1 * var(--unit))}
+#flares{right:calc(var(--edge) + 1.48 * var(--unit));bottom:calc(var(--low) + 1.15 * var(--unit))}
+#touch #flares.ready{background:#bc3716cc;box-shadow:0 0 15px #ff8e42;border-color:#fff8da}
+@media (orientation:portrait){
+ #roll,#loop{left:auto;bottom:calc(var(--low) + 2.71 * var(--unit));right:var(--edge)}
+ #loop{right:calc(var(--edge) + 1.15 * var(--unit))}
+}
+@media (max-width:660px) and (orientation:landscape){
+ #touch{--unit:clamp(41px,8.1vw,52px)}
+}

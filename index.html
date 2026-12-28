@@ -8,7 +8,7 @@
 <meta name="description" content="Fly a twin-engine fighter through Vesper Bay and the Kestrel Islands. Take on three waves of enemy jets or explore in free flight. Play with a keyboard or touchscreen.">
 <link rel="icon" href="mark.svg">
 <link rel="preload" as="image" href="art/0.webp">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 <link rel="preload" href="art/basalt.webp" as="image">
 <link rel="preload" href="art/canopy.webp" as="image">
 </head>
@@ -61,6 +61,9 @@
   <div id="stick"><i></i></div>
   <button data-key="ShiftLeft" id="boost">Boost</button>
   <button data-key="KeyB" id="brake">Brake</button>
+  <button data-key="KeyR" id="roll">Roll</button>
+  <button data-key="KeyL" id="loop">Loop</button>
+  <button data-key="KeyX" id="flares">Flares</button>
   <div id="weapons">
     <button data-key="KeyE" id="track">Track</button>
     <button data-key="KeyF" id="missile"><svg><use href="#rocket"/></svg><span>Missile</span></button>
@@ -78,25 +81,26 @@
 <script type="importmap">
 {
   "imports": {
-    "./atmosphere.js": "./atmosphere.js?v=7",
-    "./cumulus.js": "./cumulus.js?v=7",
-    "./bay.js": "./bay.js?v=7",
-    "./effects.js": "./effects.js?v=7",
-    "./flight.js": "./flight.js?v=7",
-    "./impact.js": "./impact.js?v=7",
-    "./hud.js": "./hud.js?v=7",
-    "./ecology.js": "./ecology.js?v=7",
-    "./airframe.js": "./airframe.js?v=7",
-    "./jet.js": "./jet.js?v=7",
-    "./peer.lib.js": "./peer.lib.js?v=7",
-    "./race.js": "./race.js?v=7",
-    "./regions.js": "./regions.js?v=7",
-    "./room.js": "./room.js?v=7",
-    "./software.js": "./software.js?v=7",
-    "./three.lib.js": "./three.lib.js?v=7",
-    "./world.js": "./world.js?v=7"
+    "./atmosphere.js": "./atmosphere.js?v=8",
+    "./cumulus.js": "./cumulus.js?v=8",
+    "./bay.js": "./bay.js?v=8",
+    "./effects.js": "./effects.js?v=8",
+    "./flight.js": "./flight.js?v=8",
+    "./impact.js": "./impact.js?v=8",
+    "./hud.js": "./hud.js?v=8",
+    "./ecology.js": "./ecology.js?v=8",
+    "./airframe.js": "./airframe.js?v=8",
+    "./jet.js": "./jet.js?v=8",
+    "./peer.lib.js": "./peer.lib.js?v=8",
+    "./race.js": "./race.js?v=8",
+    "./fleet.js": "./fleet.js?v=8",
+    "./regions.js": "./regions.js?v=8",
+    "./room.js": "./room.js?v=8",
+    "./software.js": "./software.js?v=8",
+    "./three.lib.js": "./three.lib.js?v=8",
+    "./world.js": "./world.js?v=8"
   }
 }
 </script>
-<script type="module" src="game.js?v=7"></script>
+<script type="module" src="game.js?v=8"></script>
 </body></html>

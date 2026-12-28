@@ -4,7 +4,7 @@ export function hud(ctx,g,touch){
  const w=innerWidth,h=innerHeight,c=w/2,port=w<h,small=h<550||w<760;
  const unit=small?11:14,pad=small?14:28;
  ctx.clearRect(0,0,w,h);
- if(g.orbit>.05||g.crash)return;
+ if(g.crash)return;
  ctx.lineJoin='round';ctx.lineWidth=1.55;
  ctx.shadowBlur=3;ctx.shadowColor='#001529ef';ctx.shadowOffsetY=1;
  function line(points,color=white,lw=1.4,fill=false){
@@ -20,11 +20,19 @@ export function hud(ctx,g,touch){
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=ctx.fillStyle=color;ctx.lineWidth=lw;fill?ctx.fill():ctx.stroke();
  }
  function box(x,y,a,b,color=dark){ctx.fillStyle=color;ctx.fillRect(x,y,a,b)}
+ if(g.threat>0){
+  const warn=(touch?'MISSILE   •   FLARES':'MISSILE   •   X  FLARES')+'   '+Math.round(g.threat)+' M';
+  const y=port?h*.32:h*.255;
+  box(c-108,y-17,216,23,Math.sin(g.time*17)>0?'#e94a18eb':'#9c2419dc');
+  text(warn,c,y,white,12);
+ }
+ if(g.orbit>.05)return;
  if(g.flash>0){
   const f=ctx.createRadialGradient(c,h*.5,1,c,h*.5,Math.hypot(w,h)*.5);
   f.addColorStop(.35,'#ff000000');f.addColorStop(1,'rgba(255,50,12,'+g.flash*1.9+')');box(0,0,w,h,f);
  }
- const heading=(g.yaw*180/Math.PI%360+360)%360,top=port?95:small?27:39;
+ const course=Math.atan2(g.forward.x,-g.forward.z);
+ const heading=(course*180/Math.PI%360+360)%360,top=port?95:small?27:39;
  const compass=port?98:Math.min(198,w*.19);
  for(let i=Math.floor(heading)-30;i<=heading+30;i++){
   const x=c+(i-heading)*(compass/30);
@@ -60,7 +68,7 @@ export function hud(ctx,g,touch){
   if(v.z<1&&v.z>0)text('P'+(e.id+1),c*(1+v.x),h*.5*(1-v.y)-24,g.free?green:red,12);
  }
  // Attitude cue shows true bank and pitch even in the stabilized chase camera.
- if(!g.tracking){
+ if(!g.tracking&&!(g.threat&&h<520)){
   ctx.save();ctx.translate(c,port?top+45:top+36);
   const span=port?22:32;
   line([-span-6,0,-span+6,0],white,1.25);
@@ -69,7 +77,7 @@ export function hud(ctx,g,touch){
   line([-span+2,0,-6,0,0,3,6,0,span-2,0],gold,1.9);
   ctx.restore();
   if(Math.abs(g.pitch)>.006||Math.abs(g.roll)>.006){
-   const angle=a=>(a>0?'+':'')+(a*180/Math.PI).toFixed(0)+'°';
+   const angle=a=>{const v=Math.atan2(Math.sin(a),Math.cos(a));return (v>0?'+':'')+(v*180/Math.PI).toFixed(0)+'°'};
    const attitude='B '+angle(-g.roll)+'  P '+angle(g.pitch);
    if(g.racing)text(attitude,pad,sy+unit+23,white,10,'left');
    else text(attitude,c,port?top+84:top+75,white,10);
@@ -126,26 +134,28 @@ export function hud(ctx,g,touch){
    line([rx-r,ry,rx+r,ry],'#bceaff66');line([rx,ry-r,rx,ry+r],'#bceaff66');
    line([rx,ry-7,rx-5,ry+5,rx,ry+3,rx+5,ry+5],green,1,true);
    for(const e of g.enemies){
-    const a=e.p.clone().sub(g.p),b=Math.atan2(a.x,-a.z)-g.yaw,d=Math.min(r-3,r*e.range/2200);
+    const a=e.p.clone().sub(g.p),b=Math.atan2(a.x,-a.z)-course,d=Math.min(r-3,r*e.range/2200);
     circle(rx+Math.sin(b)*d,ry-Math.cos(b)*d,3,e===g.target?gold:red,1,true);
    }
   }
   if(!touch){
    const ry=h-61;
+   text('X  FLARES  '+(g.flareCool>0?g.flareCool.toFixed(1)+' S':'READY'),w-pad,ry-52,g.flareCool?white:green,unit,'right');
    text(g.room?'PILOT '+(g.room.id+1):'SCORE  '+String(g.score).padStart(6,'0'),w-pad,ry-27,white,unit+3,'right');
    text(g.jammed?'OVERHEAT':'CANNON',w-pad,ry,g.jammed?red:white,unit,'right');
    box(w-pad-190,ry-10,92,6);box(w-pad-190,ry-10,92*clamp01(1-g.heat),6,g.jammed?red:green);
    text('MISSILE  '+(g.cool>0?g.cool.toFixed(1)+' S':g.lock===1?'LOCKED':'READY'),w-pad,ry+26,g.cool?white:green,unit,'right');
-   if(g.time<14&&h>550)text('E  TRACK    SPACE  FIRE    F  MISSILE',c,h-28,white,unit-1);
+   if(g.time<14&&h>550)text('E  TRACK   SPACE  FIRE   F  MISSILE   X  FLARES',c,h-28,white,unit-1);
   }else{
    const y=port?h*.683:h-22;
    text(g.jammed?'COOLING':g.tracking?'TRACKING':'',c,y,g.jammed?red:white,11);
    if(g.heat>.01){box(c-38,y+5,76,3);box(c-38,y+5,76*clamp01(1-g.heat),3,g.jammed?red:green)}
   }
  }
+ if(!touch&&g.time<12&&h>500&&g.free)text('R  BARREL ROLL    L  LOOP    X  FLARES',c,h-26,white,12);
  let msg=g.warning?'PULL UP':g.timer>0?g.notice:g.interval>0?(g.wave===3?'AIRSPACE CLEAR':'WAVE CLEAR'):g.boost?'AFTERBURNER':'';
  if(!msg&&!g.free&&touch&&g.time<7)msg='TAP TRACK TO FOLLOW';
- if(msg&&!g.finish){
+ if(msg&&!g.finish&&!g.threat){
   const size=small?14:19,y=port?Math.max(top+106,h*.254):h<490?h-49:Math.max(top+104,h*.185);
   ctx.font=size+'px Heading';const length=ctx.measureText(msg).width+28;
   box(c-length/2,y-size,length,size+7,g.warning?'#bc3212e0':dark);

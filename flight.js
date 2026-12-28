@@ -77,6 +77,9 @@ export class Flight{
   this.camYaw=this.yaw;this.camPitch=this.pitch;this.crash=null;
   this.forward=dir(this.yaw,this.pitch);
   this.world.splash(null);this.sprayWait=0;
+  this.stunt=null;this.flareCool=0;this.threat=0;this.burstLeft=0;
+  this.nextLaunch=3.2;this.burnUntil=-1;this.decoys=[];
+  this.foes.forEach(e=>e.burnUntil=-1);
   this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
   this.player.visible=true;this.exhaust(this.speed,this.time);
  }
@@ -86,7 +89,7 @@ export class Flight{
   this.orbit=approach(this.orbit,[0,.72,1.43,0][this.cameraMode],5.2,dt);
   this.camYaw+=angle(this.yaw-this.camYaw)*(1-Math.exp(-(4.25-this.wide*1.32)*dt));
   this.camPitch=approach(this.camPitch,this.pitch,5.6,dt);
-  this.camRoll=approach(this.camRoll,this.roll*(.45-.23*this.wide),3.15,dt);
+  this.camRoll=approach(this.camRoll,Math.sin(this.roll)*(.58-.26*this.wide),3.15,dt);
   this.surge=approach(this.surge,this.boost?1:0,5.6,dt);
   const velocity=clamp((this.speed-218)/135);
   this.lens=approach(this.lens,velocity*6.8+this.surge*2.65+Math.abs(Math.sin(this.roll))*2.75,4.4,dt);
@@ -155,11 +158,17 @@ export class Flight{
   };
   let turn=clamp(shape(x)+held('ArrowRight','KeyD')-held('ArrowLeft','KeyA'));
   let pull=clamp(shape(y)+held('ArrowUp','KeyW')-held('ArrowDown','KeyS'));
-  this.tracking=held('KeyE')&&!!this.target;
+  if(input.stunt&&!this.stunt){
+   const loop=input.stunt==='loop';
+   this.stunt={loop,age:0,duration:loop?4.45:2.64,sign:turn<-.1?-1:1,yaw:this.yaw,pitch:this.pitch,bank:this.roll};
+   this.rollRate=this.pitchRate=0;
+  }
+  input.stunt=null;
+  this.tracking=!this.stunt&&held('KeyE')&&!!this.target;
   if(this.tracking){
    const a=this.target.p.clone().sub(this.p).addScaledVector(this.target.v,.25);
    turn=clamp(angle(bearing(a)-this.yaw)*2.35);
-   pull=clamp((Math.atan2(a.y,Math.hypot(a.x,a.z))-this.pitch)*3.8);
+   pull=clamp(angle(Math.atan2(a.y,Math.hypot(a.x,a.z))-this.pitch)*3.8);
    const ground=this.world.ground(this.p.clone().addScaledVector(this.forward,395));
    if(this.p.y<ground+205)pull=Math.max(pull,.85);
   }
@@ -173,18 +182,40 @@ export class Flight{
    this[key]=!rate&&Math.abs(next)<.0003?0:next;
    return rate*dt+(v-this[key])*tau;
   };
-  const limit=[1.44,1.37,1.51][this.model];
-  if(this.tracking){
-   this.rollRate=this.pitchRate=0;
-   this.roll=approach(this.roll,-turn*[1.14,1.02,1.24][this.model],4.65,dt);
-   this.pitch=clamp(this.pitch+pull*dt*.76,-1.18,1.18);
+  if(this.stunt){
+   const m=this.stunt;
+   m.age+=dt;
+   const u=Math.min(1,m.age/m.duration),a=2*Math.PI*u;
+   // Ease onto and off the loop. A barrel roll also bends the flight
+   // path in two axes, returning to the entry attitude after one turn.
+   if(m.loop)this.pitch=m.pitch+a-.49*Math.sin(a);
+   else{
+    this.roll=m.bank-m.sign*(a-.69*Math.sin(a));
+    this.pitch=m.pitch+.31*Math.sin(a);
+    this.yaw=m.yaw+m.sign*.23*(Math.cos(a)-Math.cos(2*a));
+   }
+   if(u>=1){
+    if(m.loop)this.camPitch-=2*Math.PI;
+    this.roll=m.bank;this.pitch=m.pitch;this.yaw=m.yaw;this.stunt=null;
+   }
   }else{
-   this.roll=clamp(this.roll+drive('rollRate',-turn*[1.54,1.43,1.78][this.model],.081),-limit,limit);
-   this.pitch=clamp(this.pitch+drive('pitchRate',pull*.72,.065),-1.18,1.18);
-   if(Math.abs(this.roll)>=limit)this.rollRate=0;
-   if(Math.abs(this.pitch)>=1.18)this.pitchRate=0;
+   if(this.tracking){
+    this.rollRate=this.pitchRate=0;
+    const target=-turn*[1.14,1.02,1.24][this.model];
+    this.roll+=angle(target-this.roll)*(1-Math.exp(-4.65*dt));
+    this.pitch+=pull*dt*.76;
+   }else{
+    this.roll+=drive('rollRate',-turn*[1.54,1.43,1.78][this.model],.081);
+    this.pitch+=drive('pitchRate',pull*.72,.065);
+   }
+   if(Math.abs(this.roll)>Math.PI)this.roll=angle(this.roll);
+   if(Math.abs(this.pitch)>Math.PI){
+    const delta=angle(this.pitch)-this.pitch;
+    this.pitch+=delta;this.camPitch+=delta;
+   }
+   const bankTurn=Math.sin(this.roll)*Math.min(1,1.2*Math.abs(Math.cos(this.pitch)));
+   this.yaw-=[1,.89,1.18][this.model]*bankTurn*dt*(.82+68/this.speed);
   }
-  this.yaw-=[1,.89,1.18][this.model]*Math.sin(this.roll)*dt*(.82+68/this.speed);
   this.forward=dir(this.yaw,this.pitch);
   this.p.addScaledVector(this.forward,this.speed*dt);
   if(this.p.y>=5100){this.p.y=5100;if(this.timer<=0)this.tell('CEILING  •  PITCH DOWN',1)}
@@ -193,7 +224,7 @@ export class Flight{
   this.exhaust(this.speed,this.time);
   for(let i=0;i<2;i++){
    const pos=new V((i?1:-1)*[7.26,7.75,7.04][this.model],.055,[3.57,4.48,2.13][this.model]).applyQuaternion(this.player.quaternion).add(this.p);
-   const turnLoad=Math.hypot(Math.sin(this.roll),pull*.79)*this.speed/218;
+   const turnLoad=Math.hypot(Math.sin(this.roll),this.stunt?.91:pull*.79)*this.speed/218;
    this.trails[i](pos,clamp((turnLoad-.49)*2.3,0,1),this.player.quaternion,dt);
   }
   const h=this.world.ground(this.p,true);
@@ -221,7 +252,7 @@ export class Flight{
    if(d<300&&e.pass<=0)e.pass=3.7;
    const peel=(e.id%2?1:-1);
    let bank=0;
-   if(e.age<4.6&&e.id<3)bank=Math.sin(e.age*1.8+e.id)*.17;
+   if(e.age<4.6&&e.id<2)bank=Math.sin(e.age*1.8+e.id)*.17;
    else if(e.pass>0)bank=peel*.38;
    else bank=clamp(angle(bearing(chase)-e.yaw)*1.45+Math.sin(e.age*1.4+e.id)*.22);
    e.bank=approach(e.bank,bank,2.7,dt);
@@ -234,11 +265,15 @@ export class Flight{
    e.jet.rotation.set(e.pitch,-e.yaw,-e.bank*1.1,'YXZ');e.exhaust(280,this.time);
    e.trail(e.p,.32);
    if(e.hp<=2&&e.smoke<=0){this.fx.spawn('smoke',e.p,new V(0,9,0),1.3,21,0x303942);e.smoke=.067}
-   if(e.next<=0&&d>260&&d<1700&&e.v.clone().normalize().dot(delta.normalize())>.84){
+   if(e.next<=0&&d>260&&d<1700&&e.v.clone().normalize().dot(delta.clone().normalize())>.84){
     const aim=this.p.clone().addScaledVector(this.forward,this.speed*d/940).sub(e.p).normalize();
     const gun=e.ports[e.id%2];gun.lit=.055;
     this.shoot(gun.port.getWorldPosition(new V()),aim.multiplyScalar(940),'hostile');
     e.next=3+Math.random()*2-this.wave*.3;
+   }
+   if(this.time>=this.nextLaunch&&d>670&&d<2100&&e.age>2.6&&e.v.clone().normalize().dot(delta)>.37*d){
+    this.launchThreat(e.p,e.v,false);
+    this.nextLaunch=this.time+Math.max(6.8,11-this.wave);
    }
    e.range=e.p.distanceTo(this.p);
    e.dot=e.p.clone().sub(this.p).normalize().dot(this.forward);
@@ -251,8 +286,37 @@ export class Flight{
   this.lock=best&&best.dot>.935&&best.range<2350?Math.min(1,this.lock+dt*2.24):0;
   if(this.lock===1&&old<1)this.sound.fx(1040,.16,.17,true);
  }
+ launchThreat(origin,v,remote){
+  const aim=this.p.clone().sub(origin).normalize();
+  this.shoot(origin,aim.multiplyScalar(485).addScaledVector(v,.08),'incoming');
+  const m=this.shots[this.shots.length-1];
+  m.damage=remote?55:28;m.target=this;
+  this.sound.fx(940,.24,.46,true);
+ }
+ dispense(owner){
+  owner.burnUntil=this.time+1.32;
+  owner.burstLeft=5;owner.nextPair=this.time;
+  owner.decoys=[];
+ }
+ countermeasures(dt,input){
+  this.flareCool=Math.max(0,this.flareCool-dt);
+  if(input.flare&&!this.flareCool){
+   this.flareCool=4.5;
+   this.dispense(this);
+   this.room?.send({kind:'flare'});
+   this.sound.fx(2600,.48,.85);
+  }
+  input.flare=false;
+  for(const owner of [this,...this.rivals]){
+   if(!owner.burstLeft||this.time<owner.nextPair)continue;
+   const jet=owner===this?this.player:owner.jet;
+   if(!jet.visible)continue;
+   owner.decoys.push(...this.fx.pair(jet,owner.speed||owner.v?.length()||215,5-owner.burstLeft));
+   owner.nextPair=this.time+.125;owner.burstLeft--;
+  }
+ }
  shoot(start,v,type,enemy=null){
-  const missile=type==='missile',hostile=type==='hostile';
+  const missile=type==='missile'||type==='incoming',hostile=type==='hostile';
   const shot=missile?this.fx.spawn('bolt',start,v,5,10,0xffed9f,1.2):this.fx.tracer(start,v,hostile);
   this.shots.push({shot,type,enemy,smoke:0});
  }
@@ -273,22 +337,42 @@ export class Flight{
   if(input.rocket&&this.cool<=0){
    if(this.lock===1){
     const rail=new V(-4,-.45,0).applyQuaternion(this.player.quaternion).add(this.p);
-    this.shoot(rail,this.forward.clone().multiplyScalar(730),'missile',target);
+    this.shoot(rail,this.forward.clone().multiplyScalar(this.room?485+this.speed*.08:730),'missile',target);
+    this.room?.send({kind:'launch',to:target.id});
     this.sound.fx(2400,.82,1.27);this.cool=3.6;
    }else if(input.rocket)this.tell('HOLD TARGET IN SIGHT',1.1);
   }
   input.tap=input.rocket=false;
  }
  ballistics(dt){
+  this.threat=0;
   for(let i=this.shots.length-1;i>=0;i--){
-   const {shot,enemy,type}=this.shots[i],{mesh,v}=shot,p=shot.tip||mesh.position;
+   const m=this.shots[i],{shot,enemy,type}=m,{mesh,v}=shot,p=shot.tip||mesh.position;
    if(shot.age>=shot.life){this.shots.splice(i,1);continue}
-   if(enemy&&enemy.hp>0){
-    const aim=enemy.p.clone().addScaledVector(enemy.v,.042).sub(p).normalize();
-    v.lerp(aim.multiplyScalar(820),Math.min(1,dt*10));
+   const incoming=type==='incoming',guided=incoming||type==='missile';
+   if(guided){
+    const target=incoming?this:enemy;
+    const range=p.distanceTo(target.p);
+    if(!m.lure&&target.burnUntil>this.time&&target.decoys?.length&&range<1950){
+     // Follow a burning particle, then retain its last position after it expires.
+     m.ember=target.decoys.reduce((a,b)=>a.mesh.position.distanceToSquared(p)<b.mesh.position.distanceToSquared(p)?a:b);
+     m.lure=m.ember.mesh.position.clone();
+     if(incoming)this.tell('MISSILE DIVERTED',1.25);
+    }
+    if(m.ember&&m.ember.age<m.ember.life)m.lure.copy(m.ember.mesh.position);
+    if(incoming&&!m.lure)this.threat=this.threat?Math.min(range,this.threat):range;
+    const goal=m.lure||target.p.clone().addScaledVector(incoming?this.forward:target.v,incoming?this.speed*.12:this.room?.12:.042);
+    const aim=goal.clone().sub(p).normalize();
+    const thrust=incoming||this.room?510:820;
+    v.lerp(aim.multiplyScalar(thrust),1-Math.exp(-(m.lure?15:10)*dt));
     mesh.quaternion.setFromUnitVectors(new V(0,0,1),v.clone().normalize());
     this.fx.spawn('smoke',p,new V(),.64,15,0xf5f2ec);
-    this.fx.spawn('flash',p,new V(),.09,22,0xff9334);
+    this.fx.spawn('flash',p,new V(),.09,22,incoming?0xff3d12:0xff9334);
+    if(m.lure&&(p.distanceTo(m.lure)<20||shot.age>4.8)){
+     shot.age=shot.life;
+     this.fx.spawn('flash',p,new V(),.32,56,0xffb553);
+     this.shots.splice(i,1);continue;
+    }
    }
    const hit=q=>{
     const path=shot.prev?p.clone().sub(shot.prev):v.clone().multiplyScalar(dt);
@@ -305,7 +389,16 @@ export class Flight{
      if(enemy)this.world.splash(impact,this.time,v);
     }else this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda);
    }
-   else if(type==='hostile'){
+   else if(m.lure||type==='missile'&&this.room){
+    // The receiving peer resolves its own missile, including late countermeasures.
+    if(!m.lure&&hit(enemy.p)<34)shot.age=shot.life;
+   }else if(incoming){
+    if(hit(this.p)<25){
+     shot.age=shot.life;this.threat=0;this.flash=.54;
+     this.health=Math.max(0,this.health-m.damage);
+     this.sound.fx(500,.8,1.7);if(!this.health)this.end('Shot down');
+    }
+   }else if(type==='hostile'){
     if(hit(this.p)<27){
      shot.age=shot.life;this.flash=.45;this.health=Math.max(0,this.health-14);
      this.sound.fx(800,.46,1.6);if(!this.health)this.end('Shot down');
@@ -328,6 +421,12 @@ export class Flight{
  }
  network(dt){
   const room=this.room;
+  for(const event of room.signals?.splice(0)||[]){
+   const e=this.rivals.find(a=>a.id===event.id);
+   if(!e?.jet.visible)continue;
+   if(event.kind==='flare')this.dispense(e);
+   if(event.kind==='launch'&&!this.free)this.launchThreat(e.p,e.v,true);
+  }
   if(room.winner!==undefined&&!this.free&&room.winner===room.id&&!this.finish)this.end('Victory');
   if(room.damage&&!this.finish){
    this.health=Math.max(0,this.health-room.damage);room.damage=0;this.flash=.38;
@@ -396,6 +495,7 @@ export class Flight{
   if(this.crash)return;
   this.follow(dt);
   if(this.room)this.network(dt);
+  this.countermeasures(dt,input);
   if(this.racing&&!this.finish)this.course.step(this);
   if(this.free||this.finish)return;
   if(this.room){this.weapons(dt,input);this.ballistics(dt);return}
@@ -418,7 +518,7 @@ export class Flight{
   const distance=depth*(1.-tilt*(portrait?.07:.12))*(1.+.1*orbit+.048*this.surge+this.wide*.92);
   const lift=distance*((portrait?.231:.328)+tilt*(.197-.23*orbit)+this.wide*.144);
   const yawLag=clamp(angle(this.yaw-this.camYaw),-.31,.31)*(1-tilt);
-  const pitchLag=(this.pitch-this.camPitch)*(1-tilt);
+  const pitchLag=clamp(this.pitch-this.camPitch,-.17,.17)*(1-tilt);
   const arm=new T.Euler(this.pitch-pitchLag,-this.yaw+yawLag,this.camRoll,'YXZ');
   const offset=new V(-Math.sin(orbit)*distance,lift,Math.cos(orbit)*distance).applyEuler(arm);
   c.position.copy(this.p).add(offset);
@@ -427,7 +527,7 @@ export class Flight{
   c.up.set(0,1,0).applyEuler(arm);
   c.lookAt(this.p.clone().addScaledVector(this.forward,1.45));
   c.rotateY(-yawLag*(portrait?.36:.69)+Math.cos(t*47)*shake);
-  c.rotateX((1-tilt)*((portrait?.12:.19)-this.wide*.061+pitchLag*.46)+Math.sin(t*53)*shake);
+  c.rotateX((1-tilt)*((portrait?.12:.19)-this.wide*.061+pitchLag*.22)+Math.sin(t*53)*shake);
   if(this.crash)this.impactView(c);
   this.world.weather?.(this.renderer,c,this.time);
   this.renderer.render(this.scene,c);

@@ -47,7 +47,7 @@ function picker(world){
  modal('Flight setup',world?'World':'Aircraft','<div class="selects">'+cards+'</div>',[['Back',home]]);
  document.querySelectorAll('.option').forEach(b=>{
   if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(art/'+b.dataset.i+'.webp)';
-  else b.style.backgroundImage='linear-gradient(0deg,#031128f0,transparent 70%),url(views/'+b.dataset.i+'.jpg?v=7)';
+  else b.style.backgroundImage='linear-gradient(0deg,#031128f0,transparent 70%),url(views/'+b.dataset.i+'.jpg?v=8)';
   b.onclick=()=>{if(world)map=Number(b.dataset.i);else jet=Number(b.dataset.i);mode(free,racing);home()};
  });
 }
@@ -118,7 +118,7 @@ function resize(){
 window.addEventListener('resize',resize);
 let stickID=null;
 function release(){
- input.keys.clear();input.x=input.y=0;input.rocket=input.tap=false;stickID=null;
+ input.stunt=null;input.flare=false;input.keys.clear();input.x=input.y=0;input.rocket=input.tap=false;stickID=null;
  $('stick').firstElementChild.style.transform='';
  document.querySelectorAll('#touch button').forEach(b=>b.classList.remove('on'));
 }
@@ -135,9 +135,9 @@ function modal(type,title,content,actions){
 const rows=list=>list.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('');
 function guide(){
  const prevState=state;state='guide';
- const list=touch?[['Bank and turn','Stick left / right'],['Climb or dive','Stick up / down'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Cycle 4 views','Camera icon'],['Pause','Ⅱ']]:
- [['Bank and turn','A / D or ← / →'],['Climb or dive','W / S or ↑ / ↓'],['Afterburner','Shift'],['Air brake','B'],['Follow a fighter','Hold E'],['Cannon','Hold Space'],['Guided missile','F'],['Cycle 4 views','C'],['Pause','Esc / P']];
- modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Center a fighter until its ring turns green, then launch a missile. Short cannon bursts prevent overheating. '+(touch?'Countersteer to level out. Moving the stick cancels tracking.':'Bank and pitch hold on release. Countersteer to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
+ const list=touch?[['Bank and turn','Stick left / right'],['Pitch','Stick up / down'],['Barrel roll / loop','Roll / Loop'],['Decoy flares','Flares'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Cycle 4 views','Camera icon'],['Pause','Ⅱ']]:
+ [['Bank and turn','A / D or ← / →'],['Pitch','W / S or ↑ / ↓'],['Barrel roll / loop','R / L'],['Decoy flares','X'],['Afterburner','Shift'],['Air brake','B'],['Follow a fighter','Hold E'],['Cannon','Hold Space'],['Guided missile','F'],['Cycle 4 views','C'],['Pause','Esc / P']];
+ modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Hold bank or pitch for a full rotation. Steer left as you start a left roll. Drop flares on a missile warning. A green lock enables missile launch. '+(touch?'Countersteer to level out. Moving the stick cancels tracking.':'Bank and pitch hold on release. Countersteer to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
 }
 $('guide').onclick=guide;
 function home(){
@@ -207,6 +207,11 @@ function loop(now){
  if(touch)$('touch').hidden=!!game.crash;
  game.render();hud(ctx,game,touch);
  if(room?.winner!==undefined&&racing&&game.gate===9&&!game.finish)game.end('Course complete');
+ if(touch){
+  const flares=$('flares');
+  flares.textContent=game.flareCool>.05?game.flareCool.toFixed(1)+' s':'Flares';
+  flares.classList.toggle('ready',game.threat>0&&game.flareCool<=0);
+ }
  if(touch&&!free){
   $('missile').lastElementChild.textContent=game.cool>0?game.cool.toFixed(1):'Missile';
   $('missile').style.borderColor=game.lock===1&&!game.cool?'#7affbe':'';
@@ -217,6 +222,11 @@ function loop(now){
 function action(k,on){
  if(on){
   input.keys.add(k);
+  if(k==='KeyX')input.flare=true;
+  if(k==='KeyR'||k==='KeyL'){
+   input.stunt=k==='KeyR'?'roll':'loop';
+   input.keys.delete('KeyE');$('track').classList.remove('on');
+  }
   if(k==='KeyF')input.rocket=true;
   if(k==='Space')input.tap=true;
  }else input.keys.delete(k);
@@ -232,7 +242,7 @@ window.addEventListener('keydown',e=>{
  if(state==='home'&&!e.repeat&&k==='Enter'&&document.activeElement===document.body){launch();return}
  if(state!=='flight')return;
  if(k==='KeyC'&&!e.repeat)changeView();
- if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','KeyF','KeyE','KeyB','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(k)){
+ if(['ArrowLeft','ArrowRight','ArrowDown','ArrowUp','Space','KeyR','KeyL','KeyX','KeyF','KeyE','KeyB','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(k)){
   e.preventDefault();if(!e.repeat)action(k,true);
  }
 });

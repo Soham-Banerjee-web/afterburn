@@ -40,6 +40,19 @@ export function effects(scene,low,ground){
  function boom(jet,v,kind='Shot down'){
   breakUp(scene,jet,v,kind,active,spawn,low,ground);
  }
+ function pair(jet,speed,n){
+  const embers=[];
+  for(const side of [-1,1]){
+   const q=jet.quaternion;
+   const p=new V(2.84*side,.18,3.7).applyQuaternion(q).add(jet.position);
+   const v=new V(side*(31+5*n),32-12*n,-speed*.95).applyQuaternion(q);
+   const ember=spawn('decoy',p,v,2.55,4.2,0xffb452);
+   ember.wash=new V(0,0,-speed*.93).applyQuaternion(q);
+   embers.push(ember);ember.cool=0;ember.phase=n+side;
+   spawn('flash',p,new V(),.13,4.6,0xffc36c);
+  }
+  return embers;
+ }
  // Each sample retains the original wingtip position as the jet flies away.
  // Two helical filaments circulate in opposite senses on the left and right wings.
  function vortex(side){
@@ -103,6 +116,22 @@ export function effects(scene,low,ground){
     v.x+=(7-v.x)*dt*.69;v.z+=(-3-v.z)*dt*.48;
     v.y+=(11-v.y)*dt*.8;mesh.material.rotation+=dt*.29;
    }else if(kind==='flame'){v.multiplyScalar(Math.exp(-2.15*dt));v.y+=28*dt}
+   if(kind==='decoy'){
+    v.multiplyScalar(Math.exp(-dt*.86));v.y-=dt*13;
+    a.wash.multiplyScalar(Math.exp(-dt*.86));
+    mesh.scale.setScalar(a.size*(1+u*2.3+Math.sin(a.age*39+a.phase)*.13));
+    mesh.material.opacity=1-u*u;
+    a.cool-=dt;
+    if(a.cool<=0){
+     a.cool=low?.052:.032;
+     const p=mesh.position;
+     // Hot sparks remain in the slipstream before the smoke disperses.
+     spawn('flash',p,a.wash.clone(),.15,2.12+u*4,0xfffbe2);
+     if(u<.68)spawn('flash',p,a.wash.clone(),.24,3+u*3,0xff7f19);
+     spawn('smoke',p,a.wash.clone(),1.1,3.3+u*8,0xeadfcd);
+    }
+    continue;
+   }
    if(kind==='panel'){panelStep(a,dt,spawn);continue}
    if(kind==='spark'||kind==='drop'){
     v.multiplyScalar(Math.exp(-dt*1.26));v.y-=9.81*dt;
@@ -131,7 +160,7 @@ export function effects(scene,low,ground){
    }
   }
  }
- return {spawn,boom,trail,vortex,tracer,tick,reset(){tick(200);trails.forEach(f=>f())}};
+ return {spawn,boom,pair,trail,vortex,tracer,tick,reset(){tick(200);trails.forEach(f=>f())}};
 }
 // Web Audio engine wash, cannon bursts and short cockpit signals.
 export class AudioBus{

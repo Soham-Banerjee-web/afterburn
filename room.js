@@ -1,11 +1,11 @@
 // Host-and-spoke WebRTC. Signalling is contacted only after Create or Join.
-const prefix='afterburn-bay5-';
+const prefix='afterburn-bay8-';
 const validJet=i=>[0,1,2].includes(i);
 const validId=i=>Number.isInteger(i)&&i>=0&&i<10;
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),i=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[i%32]).join('');
 export class Room {
  constructor(events){
-  this.seq=0;this.last=0;this.serial=0;this.events=events;this.links=new Map();this.pilots=[];this.ready=new Set();
+  this.signals=[];this.seq=0;this.last=0;this.serial=0;this.events=events;this.links=new Map();this.pilots=[];this.ready=new Set();
   this.phase='connecting';this.states=new Map();this.dead=new Set();this.finished=new Set();
  }
  async connect(options,key=''){
@@ -88,6 +88,7 @@ export class Room {
    clearTimeout(this.timeout);this.phase='playing';this.events.go(this);
   }else if(this.phase==='playing'&&validId(msg.id)){
    if(msg.kind==='frame'&&msg.id!==this.id&&validFrame(msg.data))this.states.set(msg.id,{data:msg.data,at:performance.now()});
+   if(msg.id!==this.id&&this.signals.length<32&&(msg.kind==='flare'||msg.kind==='launch'&&msg.to===this.id))this.signals.push(msg);
    if(msg.kind==='out')this.dead.add(msg.id);
    if(msg.kind==='winner')this.winner=msg.id;
    if(msg.kind==='hit'&&msg.to===this.id&&[20,55].includes(msg.damage))this.damage=(this.damage||0)+msg.damage;
@@ -109,6 +110,10 @@ export class Room {
   if(this.phase!=='playing'||this.dead.has(id))return;
   if(p.kind==='frame'&&validFrame(p.data)){
    this.emit({kind:'frame',id,data:p.data});
+  }else if(p.kind==='flare'){
+   this.emit({kind:'flare',id});
+  }else if(p.kind==='launch'&&this.setup.mode==='combat'&&validId(p.to)&&p.to!==id){
+   this.emit({kind:'launch',id,to:p.to});
   }else if(p.kind==='hit'&&this.setup.mode==='combat'&&validId(p.to)&&p.to!==id&&[20,55].includes(p.damage)){
    this.emit({kind:'hit',id,to:p.to,damage:p.damage});
   }else if(p.kind==='out'){
