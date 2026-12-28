@@ -36,7 +36,7 @@ function mode(f,r=false){
  for(const [id,on] of [['combat',!free],['explore',free&&!racing],['race',racing]])$(id).setAttribute('aria-pressed',String(on));
  $('desc').textContent=racing?'Clear nine gates in order. Miss a gate and lose 2 s.':free?'Explore the landscape with unlimited flight time.':'Eliminate three waves of enemy fighters.';
  $('zone').textContent=zones[map];$('aircraft').textContent=planes[jet];
- document.querySelector('.art').style.backgroundImage='url(views/'+map+'.jpg)';
+ document.querySelector('.art').style.backgroundImage='url(art/'+map+'.webp)';
 }
 $('combat').onclick=()=>mode(false);$('explore').onclick=()=>mode(true);$('race').onclick=()=>mode(true,true);
 function picker(world){
@@ -46,7 +46,8 @@ function picker(world){
  const cards=names.map((name,i)=>'<button class="option" aria-pressed="'+((world?map:jet)===i)+'" data-i="'+i+'"><span>'+name+'</span><small>'+tag[i]+'</small></button>').join('');
  modal('Flight setup',world?'World':'Aircraft','<div class="selects">'+cards+'</div>',[['Back',home]]);
  document.querySelectorAll('.option').forEach(b=>{
-  if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(views/'+b.dataset.i+'.jpg)';
+  if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(art/'+b.dataset.i+'.webp)';
+  else b.style.backgroundImage='linear-gradient(0deg,#031128f0,transparent 70%),url(views/'+b.dataset.i+'.jpg?v=6)';
   b.onclick=()=>{if(world)map=Number(b.dataset.i);else jet=Number(b.dataset.i);mode(free,racing);home()};
  });
 }
@@ -136,7 +137,7 @@ function guide(){
  const prevState=state;state='guide';
  const list=touch?[['Bank and turn','Stick left / right'],['Climb or dive','Stick up / down'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Change view','Camera icon'],['Pause','Ⅱ']]:
  [['Bank and turn','A / D or ← / →'],['Climb or dive','W / S or ↑ / ↓'],['Afterburner','Shift'],['Air brake','B'],['Follow a fighter','Hold E'],['Cannon','Hold Space'],['Guided missile','F'],['Change view','C'],['Pause','Esc / P']];
- modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Center a fighter until its ring turns green, then launch a missile. Short cannon bursts prevent overheating. '+(touch?'Move the stick to cancel tracking.':'Release the controls to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
+ modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Center a fighter until its ring turns green, then launch a missile. Short cannon bursts prevent overheating. '+(touch?'Countersteer to level out. Moving the stick cancels tracking.':'Bank and pitch hold on release. Countersteer to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
 }
 $('guide').onclick=guide;
 function home(){

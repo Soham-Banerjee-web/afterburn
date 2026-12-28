@@ -1,3 +1,4 @@
+import {highlands,rockMaterial} from './ecology.js';
 import * as T from './three.lib.js';
 import {batch} from './bay.js';
 const V=T.Vector3;
@@ -11,42 +12,7 @@ export function region(scene,gpu,low,uniforms,map){
  const rand=()=>{seed=seed*16807%2147483647;return seed/2147483647};
  const mat=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:6});
  const group=batch(true),{beam,face,block}=group;
- if(map===1){
-  for(let i=0;i<46;i++){
-   const s=i%2?1:-1;
-   const z=i<16?-1070-Math.floor(i/2)*866+rand()*235:rand()*14300-7400;
-   const x=s*((i<16?740:1850)+rand()*(i<16?1190:5500));
-   const y=550+rand()*1290,R=135+rand()*332,H=R*(1.16+rand());
-   floaters.push({x,z,y,R,H});
-   const n=low?10:16;
-   const phase=rand()*6.28;
-   const ring=(k,a,r)=>Array.from({length:n},(_,j)=>{
-    const ang=2*Math.PI*j/n;
-    const rad=R*r*(1+Math.sin(ang*4+phase)*.092+Math.cos(ang*7+k)*.082);
-    return new V(x+rad*Math.cos(ang),y+a*H+R*.05*Math.cos(3*ang+k),z+rad*Math.sin(ang));
-   });
-   const layers=[[0,.11],[-.12,.38],[-.32,.61],[-.42,.59],[-.44,.74],[-.72,.84],[-.88,1],[-.98,.97],[-1,.84],[-1.06,0]];
-   let prev=ring(0,-1,.025);
-   layers.forEach(([a,r],k)=>{
-    const next=ring(k,-1-a,r);
-    for(let j=0;j<n;j++){
-     const m=(j+1)%n;
-     const c=k===7?0x3ef2ea:k>7?0x227f8f:[0x49346e,0x69488f,0x263a57,0x355383][(j+k)%4];
-     face(prev[j],prev[m],next[m],next[j],c);
-    }
-    prev=next;
-   });
-   for(let j=0;j<13;j++){
-    const a=rand()*6.283,u=x+R*.82*Math.cos(a),v=z+R*.82*Math.sin(a);
-    const h=R*(.22+rand()*.74);
-    beam([u,y-H*.095,v],[u-26,y-h,v+18],2+rand()*4,j%4===0?0x47f7ee:0x3e3177);
-    if(j%4===0){
-     beam([u,y,v],[u+12,y+h*.42,v],7,0x2d2251);
-     for(let m=0;m<5;m++)beam([u+12,y+h*.42,v],[u+12+46*Math.cos(m*1.257),y+h*.49,v+46*Math.sin(m*1.257)],11,0xff77dc);
-    }
-   }
-  }
- }
+ const spray=(map===1||map===3)?highlands(archipelago,group,uniforms,gpu,low,map,floaters,shapes,rand):null;
  if(map===2){
   for(const s of [-1,1])for(let j=0;j<17;j++){
    const x=s*(570+(j%3)*374),z=900-j*589;
@@ -72,29 +38,32 @@ export function region(scene,gpu,low,uniforms,map){
    block(x+35,91,z,6,43,6,0xc1c3c9);
    for(let j=-6;j<=6;j++)block(x-12,40,z+44*j,3,1,25,0xffffff);
    for(let s of [-1,1])block(x+32*s-12,40,z,2,1,635,0xffb04a);
+   // Deck markings, blast deflectors, service equipment and deck-edge beacons.
+   for(const side of [-1,1]){
+    for(let j=-15;j<=15;j++){
+     block(x+side*53,40,z+j*20,1.8,1.8,4,0xffcb64);
+     if(j%3===0)block(x+side*53,31,z+j*20,8,5,14,0x344257);
+    }
+    for(let j=-3;j<=3;j++){
+     const fz=z+196+j*19,fx=x+side*38;
+     block(fx,40,fz,3,3,17,0x9faeb8,0,0,.82,.5);
+     block(fx,42,fz+2,14,1,5,0x778698,0,0,.38,.75);
+     block(fx,43,fz+6,1.5,3,2,0x384959);
+    }
+    beam([x+side*26,40.45,z-303],[x+side*26-17,40.45,z+130],1.4,0xdadcc9);
+    for(let j=0;j<4;j++)block(x+side*8,40,z-233+j*4,12,.42,1.6,0xfff6cf);
+    for(let j=0;j<5;j++)block(x+side*17,40.3,z+115+5*j,3.1,.38,2.8,0xe09443);
+   }
+   for(let t=0;t<6;t++){
+    block(x+36,51+t*6,z,35,1.3,83,0x202e3d);
+    block(x+28+t*3,90,z-13+t*6,1,19+t*4,1,0xb3bac1);
+   }
+   block(x+35,119,z,24,1,7,0x8ca0ad);
    shapes.push([x,z,56,318,40],[x+34,z,22,43,95]);
   }
  }
- if(map===3){
-  for(let i=0;i<38;i++){
-   const x=(i%2?1:-1)*(590+rand()*423),z=1100-i*215,h=70+rand()*355;
-   const r=50+rand()*100;
-   block(x,-6,z,r*1.35,h,r*1.7,0x465550,0,0,.72,.72);
-   block(x,h-22,z,r*1.06,30,r*1.28,0x437a37,0,0,.94,.64);
-   shapes.push([x,z,r*.52,r*.63,h+8]);
-   for(let n=0;n<12;n++){
-    const X=x+rand()*r*.71-r*.355,Z=z+rand()*r-r*.5;
-    const H=h+14+rand()*41;
-    beam([X,h,Z],[X+5,H,Z],3,0x654632);
-    for(let k=0;k<6;k++){
-     const a=k*1.047+rand()*.35;
-     face(new V(X+5,H,Z),new V(X+Math.cos(a-.3)*21,H+6,Z+Math.sin(a-.3)*21),new V(X+Math.cos(a)*38,H-8,Z+Math.sin(a)*38),new V(X+Math.cos(a+.3)*21,H+7,Z+Math.sin(a+.3)*21),k%2?0x81b247:0x3e8a41);
-    }
-   }
-  }
- }
- const mesh=group.bake(mat);archipelago.add(mesh);
- const mirror=new T.Scene(),proxy=new T.Mesh(mesh.geometry,mat);
+ const mesh=group.bake(gpu&&map!==2?rockMaterial(uniforms.tex.value):mat);mesh.receiveShadow=true;archipelago.add(mesh);
+ const mirror=new T.Scene(),proxy=new T.Mesh(mesh.geometry,mat);mirror.add(new T.HemisphereLight(0xffecd3,0x456582,2.3));
  proxy.scale.y=-1;mirror.add(proxy);
  const target=gpu?new T.WebGLRenderTarget(low?280:480,low?158:270):null;
  if(gpu)uniforms.harbor={value:target.texture};
@@ -110,7 +79,7 @@ export function region(scene,gpu,low,uniforms,map){
   }
   return h;
  }
- return {
+ return {spray,mirror,
   update(p,t){
    archipelago.position.set(Math.round(p.x/36000)*36000,0,Math.round(p.z/36000)*36000);
    rotors.forEach((m,i)=>m.rotation.z=t*(.54+i%4*.04)+i*2);

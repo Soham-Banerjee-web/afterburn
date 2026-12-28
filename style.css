@@ -98,7 +98,7 @@ section{width:min(650px,90vw);padding:15px 24px}h2{font-size:28px;margin:6px 0}
 #touch button{font-size:12px}
 }
 @media(prefers-reduced-motion:reduce){.sparks{display:none}}
-.art{background-image:url(views/0.jpg)}
+.art{background-image:url(art/0.webp)}
 .shade{background:linear-gradient(90deg,#030e21e3 0,#05102382 33%,transparent 69%),linear-gradient(0deg,#031325ee,transparent 25%)}
 #go,#setups,.roomline{display:flex;align-items:stretch;gap:13px}
 #go,#setups{width:min(450px,42vw);min-width:340px}
@@ -146,4 +146,11 @@ h1{font-size:min(8.4vw,13vh);margin-bottom:3.5vh}
  .modes{gap:3.1vw}.modes button{font-size:14px}
  .option{min-height:19vh;padding:8px}
  .roomline{margin-top:5px}
+}
+
+.art{background-position:63% 47%}
+.shade{background:linear-gradient(90deg,#040e1cd1 0%,#06101e8b 24%,transparent 55%),linear-gradient(0deg,#020a18d6,transparent 26%)}
+@media(max-aspect-ratio:1/1){
+ .art{height:52%;background-position:82% 45%}
+ .shade{background:linear-gradient(0deg,#06111e 0%,#091627 47%,transparent 65%,transparent 89%,#0710208c)}
 }

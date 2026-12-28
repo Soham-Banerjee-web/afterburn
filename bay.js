@@ -36,30 +36,38 @@ void main(){
  }else if(id<1.5){
    // Glass curtain wall, lit offices, metal mullions and mechanical floors.
    float face=hash(vec2(info.z,floor(N.x*8.+N.z*3.)));
-   vec2 cell=st/vec2(6.4,6.6);
+   vec2 cell=st/vec2(4.44,4.23);
    vec2 pane=fract(cell);
    float row=floor(cell.y);
    float fogGlass=clamp(.5-eye.y*.8,0.,1.);
    float sunlit=pow(max(0.,dot(normalize(reflect(-eye,N).xz),normalize(sun.xz))),9.);
-   vec3 glass=mix(vec3(.035,.065,.14),vec3(.25,.31,.47),fogGlass)*(.64+.61*face);
-   glass+=vec3(.59,.24,.12)*sunlit*(.14+.72*fogGlass)+flash*vec3(1.,.61,.32);
-   glass+=vec3(.045,.016,.083)*sin(pos.y*.009+face*9.);
+   vec3 glass=mix(vec3(.024,.046,.077),vec3(.29,.34,.395),fogGlass)*(.64+.61*face);
+   glass+=vec3(.55,.296,.13)*sunlit*(.14+.6*fogGlass)+flash*vec3(.69,.49,.34);
+   glass+=vec3(.023,.025,.035)*sin(pos.y*.009+face*9.);
    glass*=.68+.32*smoothstep(0.,280.,pos.y);
    vec2 footprint=fwidth(cell);
    float fine=1.-smoothstep(.32,1.85,max(footprint.x,footprint.y));
    float frame=smoothstep(0.,.07,pane.x)*smoothstep(.13,.18,pane.y);
    float block=hash(floor(cell/vec2(4.,2.))+info.z);
    float office=hash(floor(cell)+info.z);
-   float lit=step(.84-.16*dusk,office*.42+block*.58);
+   float lit=step(.77-.14*dusk,office*.42+block*.58);
    float band=step(.922,fract(cell.y/14.));
-   vec3 windows=mix(vec3(1.,.7,.39),mix(base,vec3(.61,.91,1.),.51),step(.36,block));
+   vec3 windows=mix(vec3(1.,.7,.39),mix(base,vec3(.61,.91,1.),.51),step(.81,block));
    color=glass*(1.-.46*dusk)*mix(1.,.44+.58*frame-.32*band+.12*office,fine);
-   color+=windows*mix(.056+block*.026,lit*frame*(1.-band)*(.47+.36*office),fine)*(.83+.58*dusk);
+   float fin=pow(abs(cos(st.x*.123)),48.);
+   float vent=smoothstep(.7,.995,fract(cell.y*.054));
+   float randomGlow=hash(floor(st*vec2(.083,.072))+info.z);
+   float core=step(.74,randomGlow);
+   color*=.82+.23*randomGlow;
+   color+=windows*mix(.025+core*.184,lit*frame*(1.-band)*(.51+.36*office),fine)*(.81+.52*dusk);
+   color=mix(color,vec3(.135,.159,.183)+key*.12,fin*.44+vent*.19);
+   color+=vec3(.47,.292,.096)*pow(vent,6.)*mix(.09,.72,face);
+   color*=.54+.46*smoothstep(18.,193.,pos.y);
    float edge=min(st.x,info.y-st.x);
-   color+=base*(.31*exp(-edge*.16)+.88*(1.-smoothstep(1.15,2.75,edge)))*step(.42,face);
+   color+=base*(.123*exp(-edge*.16)+.44*(1.-smoothstep(1.15,2.75,edge)))*step(.62,face);
    if(face>.76){
     float dist=abs(fract((st.y+info.z)/83.)-.5)*83.;
-    color+=base*.9*exp(-dist*.54);
+    color+=base*.63*exp(-dist*.61);
    }
  }else if(id<2.5){
    color=base*(1.25+.24*sin(3.*time+pos.y*.017));
@@ -74,9 +82,11 @@ void main(){
  }else{
    color=base*(.2+1.6*smoothstep(.68,.99,sin(4.*time+info.z)));
  }
- vec3 fog=mix(vec3(.61,.52,.68),vec3(.28,.25,.5),dusk);
+ vec3 fog=mix(vec3(.55,.62,.69),vec3(.22,.24,.38),dusk);
  fog+=vec3(.32,.12,.038)*pow(max(0.,dot(-eye,sun)),6.);
- float fade=1.-exp(-.000103*d-.000000007*d*d);
+ float haze=exp(-max(pos.y-45.,0.)*.0037);
+ float fade=1.-exp(-(.000083+haze*.000074)*d-.000000008*d*d);
+ if(id<1.5)color*=.81+.19*smoothstep(0.,135.,pos.y);
  gl_FragColor=vec4(mix(color,fog,fade),1.);
 }`;
 
@@ -183,7 +193,7 @@ export function bay(scene,gpu,low,uniforms){
   const m=b.bake(mat);city.add(m);if(move)motion.push({m,move});else buildings.push(m);
   return m;
  }
- const palette=[cyan,blue,pink,cyan,gold,violet,0xa3dfff];
+ const palette=[0x70c4de,0xd1a676,0xbc7f88,0x83bbd2,0xffbd69,0xa699df,0xabe4fa];
  function waterfront(side,start,rows,first,cols,scale,phase){
   const b=batch(!gpu),{block,beam,face}=b;
   const zmid=start-(rows-1)*100,width=cols*191+55;
@@ -195,7 +205,30 @@ export function bay(scene,gpu,low,uniforms){
    const x=side*(first-1+i*14);
    beam([x,15+i*3.6,start+99],[x,15+i*3.6,start-rows*200+100],2,i===1?pink:cyan,i===0?2:4,i===1?-65:86);
   }
-  // A stepped, walkable-looking quay with elevated traffic strips.
+  if(gpu){
+   const inner=first-18;
+   for(let j=0;j<rows;j++){
+    const z=start-200*j;
+    block(side*inner,1,z,35,6,160,graphite);
+    for(let k=-2;k<=2;k++){
+     const f=z+29*k;
+     block(side*(inner-14),1,f,8,12,7,metal);
+     block(side*(inner-14),12,f,3,1.5,3,0xffbf76,2);
+     if((j*7+k+4)%4===0){
+      block(side*(inner-36),0,f,29,6,11,0x8d8478,0,0,.76,.81);
+      block(side*(inner-29),6,f,11,4,8,0xdacbb4);
+     }
+    }
+    if(j%3===1){
+     const xx=side*(first+16);
+     for(const d of [-1,1])beam([xx,29,z+d*13],[xx,95,z],3,0x674538);
+     beam([xx,94,z],[xx-side*72,59,z],2.4,0xd28e44);
+     beam([xx+side*28,59,z],[xx-side*83,59,z],5,0xb5824a);
+     beam([xx-side*61,59,z],[xx-side*61,31,z],1.2,graphite);
+    }
+   }
+  }
+  // A stepped quay with elevated traffic strips.
   for(let j=0;j<rows;j++){
    let z=start-200*j;
    block(side*(first+24),22,z,28,7,201,graphite);
@@ -224,6 +257,27 @@ export function bay(scene,gpu,low,uniforms){
      w*=anchor?.83:.88;l*=anchor?.86:.92;
     }
     block(x,y,z,w*.61,14,l*.62,graphite);
+    if(gpu){
+     const rw=w*.11,rl=l*.13;
+     for(let idx=-1;idx<=1;idx++){
+      block(x+idx*w*.205,y+13,z+rl*.21,rw,6,rl,metal);
+      block(x+idx*w*.205,y+19,z+rl*.21,rw*.75,1,rl*.72,graphite);
+     }
+     // Rooftop antenna banks and aircraft warning lights.
+     if(shape<.54||anchor){
+      for(const n of [-1,1]){
+       const rise=18+18*shape+7*n;
+       block(x+n*w*.19,y+11,z-l*.16,1.35,rise,1.35,metal);
+       block(x+n*w*.19,y+11+rise,z-l*.16,2.6,3,2.6,0xff4126,5,seed);
+      }
+     }
+     if(h>250&&cut===0){
+      for(const d of [-1,1]){
+       const baseY=plinth+23;
+       beam([x+d*(w+7)*.53,y,z+l*.54],[x+d*(w+14)*.58,baseY,z+l*.6],4.6,metal);
+      }
+     }
+    }
     if(h>320){
      block(x,y,z,9,h*.102,9,metal,0,0,.36);
      block(x,y+h*.1,z,6,10,6,pink,5,seed);
@@ -328,10 +382,11 @@ export function bay(scene,gpu,low,uniforms){
  if(gpu){
   uniforms.harbor={value:target.texture};
   for(const m of buildings)reflected.add(new T.Mesh(m.geometry,mat));
+  for(const o of motion){o.echo=new T.Mesh(o.m.geometry,mat);reflected.add(o.echo)}
   reflected.scale.y=-1;
  }
  const local=p=>[p.x-city.position.x,p.z-city.position.z];
- return {
+ return {mirror,
   reflect(renderer,camera){
    reflected.position.copy(city.position);
    reflected.visible=city.visible;
@@ -340,7 +395,7 @@ export function bay(scene,gpu,low,uniforms){
   update(p,t){
    city.position.set(Math.round(p.x/36000)*36000,0,Math.round(p.z/36000)*36000);
    city.visible=city.position.distanceToSquared(p)<2.9e8;
-   for(const {m,move} of motion)move(m,t);
+   for(const {m,move,echo} of motion){move(m,t);if(echo)echo.position.copy(m.position)}
   },
   height(p){
    const [x,z]=local(p);

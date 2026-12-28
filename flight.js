@@ -119,18 +119,22 @@ export class Flight{
   this.boost=held('ShiftLeft','ShiftRight');
   const speed=held('KeyB')?122:this.boost?[341,375,320][this.model]:218;
   this.speed=approach(this.speed,speed-24*Math.sin(this.pitch),.86,dt);
-  this.roll=approach(this.roll,-turn*[1.14,1.02,1.24][this.model],4.65,dt);
+  // Manual inputs command rates. Neutral controls retain bank and pitch.
+  const bankLimit=[1.44,1.37,1.51][this.model];
+  if(this.tracking)this.roll=approach(this.roll,-turn*[1.14,1.02,1.24][this.model],4.65,dt);
+  else if(Math.abs(turn)>.035)this.roll=clamp(this.roll-turn*dt*[1.64,1.48,1.93][this.model],-bankLimit,bankLimit);
+  if(Math.abs(pull)<.035&&!this.tracking)pull=0;
   this.yaw-=[1,.89,1.18][this.model]*Math.sin(this.roll)*dt*(.82+68/this.speed);
   this.pitch=clamp(this.pitch+pull*dt*.76,-1.18,1.18);
-  if(Math.abs(pull)<.06&&!this.tracking)this.pitch=approach(this.pitch,0,1.47,dt);
-  if(this.p.y>4800)this.pitch=Math.min(this.pitch,(5100-this.p.y)*.0018);
+
   this.forward=dir(this.yaw,this.pitch);
   this.p.addScaledVector(this.forward,this.speed*dt);
+  if(this.p.y>=5100){this.p.y=5100;if(this.timer<=0)this.tell('CEILING  •  PITCH DOWN',1)}
   this.distance+=this.speed*dt;
   this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
   this.exhaust(this.speed,this.time);
   for(let i=0;i<2;i++){
-   const pos=new V((i?1:-1)*[6.34,7.14,7.66][this.model],.12,[3.13,4.61,1.79][this.model]).applyQuaternion(this.player.quaternion).add(this.p);
+   const pos=new V((i?1:-1)*[7.26,7.75,7.04][this.model],.055,[3.57,4.48,2.13][this.model]).applyQuaternion(this.player.quaternion).add(this.p);
    const turnLoad=Math.hypot(Math.sin(this.roll),pull*.79)*this.speed/218;
    this.trails[i](pos,clamp((turnLoad-.49)*2.3,0,1),this.player.quaternion,dt);
   }
@@ -318,7 +322,7 @@ export class Flight{
   const angle=this.orbit;
   const tilt=Math.min(1,angle*1.6);
   const distance=depth*(1.-tilt*(portrait?.07:.12))*(1.+.1*angle);
-  const lift=distance*((portrait?.196:.285)+tilt*(.138-.198*angle));
+  const lift=distance*((portrait?.238:.354)+tilt*(.174-.23*angle));
   const offset=new V(-Math.sin(angle)*distance,lift,Math.cos(angle)*distance).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
   c.position.copy(this.p).add(offset);
   const shake=this.flash*.032;
@@ -327,7 +331,7 @@ export class Flight{
    const aim=new V(0,0,-1.45).applyQuaternion(this.player.quaternion).add(this.p);
    c.up.set(0,1,0).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
    c.lookAt(aim);
-   c.rotateX((1-tilt)*(portrait?.09:.154));
+   c.rotateX((1-tilt)*(portrait?.123:.22));
   }
   this.world.weather?.(this.renderer,c,this.time);
   this.renderer.render(this.scene,c);
