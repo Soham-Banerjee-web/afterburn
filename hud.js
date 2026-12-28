@@ -4,7 +4,7 @@ export function hud(ctx,g,touch){
  const w=innerWidth,h=innerHeight,c=w/2,port=w<h,small=h<550||w<760;
  const unit=small?11:14,pad=small?14:28;
  ctx.clearRect(0,0,w,h);
- if(g.orbit>.05)return;
+ if(g.orbit>.05||g.crash)return;
  ctx.lineJoin='round';ctx.lineWidth=1.55;
  ctx.shadowBlur=3;ctx.shadowColor='#001529ef';ctx.shadowOffsetY=1;
  function line(points,color=white,lw=1.4,fill=false){
@@ -76,7 +76,7 @@ export function hud(ctx,g,touch){
   }
  }
  const cross=g.p.clone().addScaledVector(g.forward,1500).project(g.camera);
- const ty=(1-cross.y)*h*.5;
+ const ty=(1-cross.y)*h*.5,tx=(1+cross.x)*c;
  for(const sign of [-1,1]){
   const x=c+sign*(port?c-43:Math.min(w*.34,h*.64)),y=ty+4;
   const value=Math.round(sign<0?g.speed*3.6:g.p.y),width=small?52:70;
@@ -103,7 +103,7 @@ export function hud(ctx,g,touch){
     line([10,0,-7,-6,-3,0,-7,6],color,1,true);ctx.restore();continue;
    }
    const r=Math.min(65,Math.max(small?13:18,h*19/e.range));
-   if(selected&&Math.hypot(x-c,y-ty)<r+26)onTarget=true;
+   if(selected&&Math.hypot(x-tx,y-ty)<r+26)onTarget=true;
    if(!locked)for(const i of [-1,1])for(const j of [-1,1])line([x+i*r*.5,y+j*r,x+i*r,y+j*r,x+i*r,y+j*r*.5],color,selected?2.4:1.6);
    if(selected&&g.lock>0){
     ctx.beginPath();ctx.arc(x,y,r+6,-Math.PI/2,Math.PI*(2*g.lock-.5));ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
@@ -111,7 +111,7 @@ export function hud(ctx,g,touch){
    text(Math.round(e.range)+' M',x,y+r+unit+10,white,unit-1);
    if(locked)text('LOCK',x,y-r-11,color,unit);
   }
-  ctx.save();if(onTarget)ctx.globalAlpha=.5;
+  ctx.save();ctx.translate(tx-c,0);if(onTarget)ctx.globalAlpha=.5;
   const radius=onTarget?6:small?11:15;
   circle(c,ty,radius,'#edffffce',1.45);circle(c,ty,1.9,white,1,true);
   for(let i of [-1,1]){

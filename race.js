@@ -32,7 +32,7 @@ export function circuit(scene,map){
   const delta=p.clone().sub(g.p);
   g.pitch=0;g.yaw=Math.atan2(delta.x,-delta.z);g.roll=g.camRoll=0;g.speed=185;
   g.penalty+=2;if(g.room)g.waitPenalty=2;g.tell('CHECKPOINT RESET   +2 S',1.1);last=z;
-  g.fx.reset();
+  g.fx.reset();g.resetMotion();
  }
  return {path,group,reset,
   start(enabled){

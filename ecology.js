@@ -54,7 +54,7 @@ export function trees(uniforms,number){
  const mat=new T.ShaderMaterial({side:T.DoubleSide,uniforms:{
   leaf:{value:surface('canopy')},sun:uniforms.sun,time:uniforms.time,dusk:uniforms.dusk,zone:uniforms.biome},
   vertexShader:`
-  varying vec2 st;varying float seed,haze,back;
+  varying vec2 st;varying float seed,haze,back,shade;
   uniform vec3 sun;uniform float time;
   void main(){
    vec3 p=(modelMatrix*instanceMatrix[3]).xyz;
@@ -64,7 +64,10 @@ export function trees(uniforms,number){
    seed=fract(sin(dot(instanceMatrix[3].xz,vec2(.54,.31)))*948.4);
    vec3 upright=normalize(mix(vec3(0.,1.,0.),cross(ray,across),smoothstep(.21,.93,abs(ray.y))));
    vec3 offset=across*(position.x*length(instanceMatrix[0].xyz)*(1.01+.83*seed)+.012*height*sin(seed*18.+time)*uv.y);
-   offset+=upright*(uv.y-.13)*height;
+   float wind=.04*sin(.72*time+.008*p.x+.005*p.z);
+   offset+=across*height*uv.y*uv.y*(wind+.19*(seed-.5));
+   offset+=upright*(uv.y-.13)*height*(.85+.35*fract(seed*7.));
+   shade=.68+.32*smoothstep(-.8,.51,sin(.007*p.x+.004*p.z+time*.036)+.42*cos(.016*p.z));
    haze=distance(cameraPosition,p);
    st=vec2(seed>.5?uv.x:1.-uv.x,uv.y);
    back=pow(max(0.,dot(-ray,sun)),4.);
@@ -72,14 +75,14 @@ export function trees(uniforms,number){
   }`,
   fragmentShader:`
   uniform sampler2D leaf;uniform float dusk,zone;
-  varying vec2 st;varying float seed,haze,back;
+  varying vec2 st;varying float seed,haze,back,shade;
   void main(){
    vec4 t=texture2D(leaf,st);
    if(t.a<.39)discard;
-   vec3 dye=mix(vec3(.35,.58,.69),vec3(1.01,.95,.81),seed);
-   if(seed>.965&&zone>2.5)dye=vec3(2.12,.35,.26);
+   vec3 dye=mix(vec3(.28,.57,.76),vec3(1.08,1.07,.66),fract(seed*3.73));
+   if(seed>.984&&zone>2.5)dye=vec3(2.12,.35,.26);
    if(zone<.5)dye*=vec3(.53,.66,.82);
-   vec3 c=t.rgb*dye*(.36+.66*st.y)*(1.-.46*dusk);
+   vec3 c=t.rgb*dye*shade*(.27+.87*st.y)*(1.-.46*dusk);
    float transmission=(1.-t.g)*smoothstep(.28,.89,st.y);
    c+=t.rgb*vec3(1.18,.97,.32)*transmission*back;
    vec3 mist=zone>1.5?vec3(.52,.69,.72):vec3(.74,.61,.65);
@@ -124,15 +127,29 @@ export function highlands(root,group,uniforms,gpu,low,map,floaters,shapes,rand){
    }
    prev=next;
   }
+  // Advance past omitted decoration so the next cliff gets the same
+  // location on touch and desktop clients sharing a room.
+  if(low&&near)for(let skip=0;skip<(48-n)*(levels.length-5);skip++)rand();
   const treesN=(near?low?45:104:23)*(isles?1:2);
   for(let j=0;j<treesN;j++){
    const a=rand()*6.28,r=Math.sqrt(rand())*R*.836;
    const X=x+Math.cos(a)*r,Z=z+Math.sin(a)*r,Y=y+H*(isles?.013:.03)-r*.018;
    const h=(isles?12:21)+rand()**2*(isles?51:62);
    leaves.push([X,Y,Z,h]);
+   if(gpu&&near&&j%3===0){
+    const top=[X+Math.cos(a)*h*.16,Y+h*.68,Z+Math.sin(a)*h*.16];
+    beam([X,Y-17,Z],top,h*.047,0x493624);
+    for(let m=0;m<3;m++){
+     const th=a+m*2.09;
+     const branch=[top[0]+.21*h*Math.cos(th),top[1]+(.06+.096*m)*h,top[2]+.21*h*Math.sin(th)];
+     beam([X,Y+h*.36,Z],branch,h*.027,0x493827);
+     leaves.push([branch[0],branch[1]-.17*h,branch[2],h*(.56-.053*m)]);
+    }
+   }
    if(!gpu&&j%5===0)beam([X,Y-7,Z],[X,Y+h*.83,Z],h*.52,0x426b32);
   }
   if(!near)continue;
+  if(low)for(let skip=0;skip<(104-45)*3*(isles?1:2);skip++)rand();
   for(let j=0;j<(low?19:43);j++){
    const a=rand()*Math.PI*2;
    let last=ring(levels.length-6,Math.round(a*n/6.283));
@@ -143,26 +160,38 @@ export function highlands(root,group,uniforms,gpu,low,map,floaters,shapes,rand){
    }
    if(!isles)leaves.push([last.x,last.y,last.z,18+rand()*24]);
   }
-  if(!gpu||i%3===2)continue;
+  if(low)for(let skip=0;skip<(43-19)*(isles?6:7);skip++)rand();
+  if(i%3===2)continue;
   const a=Math.round((side<0?.51:Math.PI-.43)*n/6.283)*6.283/n;
   const edge=ring(levels.length-6,Math.round(a*n/6.283));
   const D=new V(Math.cos(a),0,Math.sin(a)),F=new V(D.z,0,-D.x);
-  for(let g=0;g<3;g++){
-   const base=water.length/3,shift=(g-1)*R*.077,width=R*(g===1?.058:.018);
-   const height=Math.max(100,edge.y-5);
-   for(let j=0;j<=18;j++){
-    const u=j/18;
-    for(let k=0;k<=1;k++){
-     const p=edge.clone().addScaledVector(D,R*(-.172+.25*(1-Math.exp(-u*24))+.19*u));
-     p.addScaledVector(F,shift+(k-.5)*width*(1+u*1.26));
-     p.y=y+.005*H-height*u**1.68;
-     water.push(p.x,p.y,p.z);uv.push(k,u);
-     if(j>0&&!k){
-      const ix=base+j*2;
-      indices.push(ix-2,ix-1,ix,ix,ix-1,ix+1);
+  const apex=y+H*.014,flight=Math.sqrt(2*apex/9.81);
+  // Individual sheets leave the lip at different speeds. Even time spacing
+  // stretches the flow texture as the falling water accelerates.
+  const bands=gpu?5:3,steps=low?29:44,cols=gpu?(low?4:7):1;
+  for(let g=0;g<bands;g++){
+   const base=water.length/3,width=R*[.24,.103,.067,.04,.03][g];
+   const shift=R*[0,-.117,.134,.179,-.186][g];
+   const throwDist=.23+.041*Math.sin(i*3.7+g*4.);
+   let last;
+   for(let j=0;j<=steps;j++){
+    const u=j/steps,row=[];
+    for(let k=0;k<=cols;k++){
+     const x=k/cols-.5;
+     const reach=R*(-.156+.206*(1-Math.exp(-u*26))+throwDist*u);
+     const p=edge.clone().addScaledVector(D,reach+width*(.11*Math.sin(k*7.+i)+.046*Math.sin(17*u+3*k)));
+     p.addScaledVector(F,shift+x*width*(1+u*u*.94)+R*.018*u*Math.sin(5*u+i+g));
+     p.y=apex*(1-u*u)-u*3;
+     row.push(p);
+     water.push(p.x,p.y,p.z);uv.push(x+.5,u,flight,g+7*i);
+     if(j&&k){
+      const ix=base+j*(cols+1)+k;
+      indices.push(ix-cols-2,ix-1,ix,ix,ix-cols-1,ix-cols-2);
+      if(!gpu)face(last[k-1],row[k-1],row[k],last[k],g===0?0xc9ecfa:0x8ecbdb);
      }
-     if(j===18&&k===1&&g===1)spray.push(p);
+     if(j===steps&&k===Math.round(cols/2)&&g===0)spray.push(p.clone().setY(1.5));
     }
+    last=row;
    }
   }
  }
@@ -171,21 +200,60 @@ export function highlands(root,group,uniforms,gpu,low,map,floaters,shapes,rand){
  leaves.forEach(([x,y,z,h],i)=>foliage.setMatrixAt(i,matrix.makeScale(h,h,h).setPosition(x,y,z)));
  root.add(foliage);
  const geo=new T.BufferGeometry();
- geo.setAttribute('position',new T.Float32BufferAttribute(water,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices);
- const falls=new T.Mesh(geo,new T.ShaderMaterial({uniforms:{time:uniforms.time,tex:uniforms.tex},
+ geo.setAttribute('position',new T.Float32BufferAttribute(water,3));geo.setAttribute('flow',new T.Float32BufferAttribute(uv,4));geo.setIndex(indices);
+ const input={time:uniforms.time,tex:uniforms.tex};
+ const falls=new T.Mesh(geo,new T.ShaderMaterial({uniforms:input,
   side:T.DoubleSide,transparent:true,depthWrite:false,
-  vertexShader:`varying vec2 st;varying float range;
-  void main(){st=uv;vec4 v=modelViewMatrix*vec4(position,1.);range=-v.z;gl_Position=projectionMatrix*v;}`,
-  fragmentShader:`varying vec2 st;varying float range;uniform float time;uniform sampler2D tex;
+  vertexShader:`attribute vec4 flow;varying vec4 st;varying float range;uniform float time;
   void main(){
-   float t=st.y-time*.22;
-   float a=texture2D(tex,vec2(st.x*.061,t*.11)).r;
-   float w=texture2D(tex,vec2(st.x*.177,t*.042)).r;
-   float opacity=smoothstep(.02,.21,min(st.x,1.-st.x)+a*.16-.06);
-   opacity*=.41+.32*a+.28*w;
-   opacity*=1.-smoothstep(2600.,9800.,range);
-   gl_FragColor=vec4(mix(vec3(.43,.68,.76),vec3(1.,.984,.95),.75*a+.38*w),opacity);
+   st=flow;
+   vec3 pos=position;
+   float clock=flow.y*flow.z-time;
+   pos.xz+=vec2(sin(clock*2.42+flow.w),cos(clock*1.58+flow.w))*flow.y*2.8;
+   vec4 v=modelViewMatrix*vec4(pos,1.);range=-v.z;gl_Position=projectionMatrix*v;
+  }`,
+  fragmentShader:`varying vec4 st;varying float range;uniform float time;uniform sampler2D tex;
+  float n(vec2 p){return texture2D(tex,p/256.).r;}
+  void main(){
+   float t=st.y*st.z-time*1.37;
+   float seed=st.w*17.;
+   float lateral=st.x+st.y*.089*(n(vec2(t*2.,seed+st.x*3.))-.5);
+   vec2 q=vec2(lateral*14.+seed,t*1.7);
+   float ribbons=n(q*vec2(.53,.19))*.52+n(q*vec2(1.71,.67))*.34+n(q*vec2(5.5,1.77))*.14;
+   float spray=n(q.yx*vec2(5.1,2.9))*.6+n(q*9.)*.4;
+   float braid=ribbons*.72+spray*.28;
+   float edge=min(lateral,1.-lateral)+.25*(braid-.6);
+   float aa=min(.28,.5*fwidth(st.x));
+   float opacity=smoothstep(-aa,.16+aa,edge);
+   float mist=smoothstep(.57,1.,st.y);
+   opacity*=(.34+.65*smoothstep(.13,.76,braid))*(1.-mist*.39)*(1.-smoothstep(2500.,8600.,range));
+   vec3 liquid=mix(vec3(.23,.54,.61),vec3(.92,.985,1.),smoothstep(.15,.68,braid+.09*mist));
+   liquid+=.11*smoothstep(.56,.83,spray);
+   gl_FragColor=vec4(liquid,opacity);
   }`}));
  falls.material.forceSinglePass=true;root.add(falls);
+ // Each cascade lands on an animated horizontal patch. Its whitewater and
+ // travelling ripples are drawn together, independent of screen resolution.
+ const positions=[],coords=[];
+ for(const p of spray)for(const [x,z] of [[-1,-1],[1,-1],[1,1],[1,1],[-1,1],[-1,-1]]){
+  positions.push(p.x+148*x,.26,p.z+148*z);coords.push(x,z);
+ }
+ const pools=new T.BufferGeometry();
+ pools.setAttribute('position',new T.Float32BufferAttribute(positions,3));pools.setAttribute('uv',new T.Float32BufferAttribute(coords,2));
+ const pool=new T.Mesh(pools,new T.ShaderMaterial({uniforms:input,transparent:true,depthWrite:false,side:T.DoubleSide,
+  vertexShader:`varying vec2 st;
+  void main(){st=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+  fragmentShader:`varying vec2 st;uniform float time;uniform sampler2D tex;
+  float n(vec2 p){return texture2D(tex,p/256.).r;}
+  void main(){
+   float r=length(st);
+   vec2 q=st*39.-normalize(st+vec2(.001))*time*1.9;
+   float churn=n(q*.39)*.5+n(q)*.3+n(q*4.2)*.2;
+   float d=r+.32*(churn-.5);
+   float foam=1.-smoothstep(.13,.69,d);
+   float waves=pow(.5+.5*cos(d*57.-time*6.),4.)*(1.-smoothstep(.33,1.,r));
+   gl_FragColor=vec4(mix(vec3(.34,.81,.84),vec3(1.),churn+.23),min(.94,foam*(.26+churn)+waves*.45));
+  }`}));
+ pool.material.forceSinglePass=true;root.add(pool);
  return spray;
 }

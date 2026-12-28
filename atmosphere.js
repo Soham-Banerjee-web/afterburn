@@ -39,7 +39,7 @@ float cloud(vec3 pos){
  float fine=textureLod(field,(uv*5.8+vec3(0.,.5,clock*.015))/64.,0.).r;
  float billow=textureLod(field,(uv*14.5+.1)/64.,0.).r;
  float shape=.55*base+.24*mid+.145*fine+.065*billow;
- return smoothstep(.495,.712,shape-(1.-height)*.34);
+ return smoothstep(.548,.754,shape-(1.-height)*.34);
 }
 void main(){
  vec3 dir=viewRay();
@@ -64,7 +64,7 @@ void main(){
    vec3 scatter=ambient+light*vec3(1.,.796,.58)*(.35+.45*halo+.35*beam);
    scatter+=vec3(.32,.159,.067)*halo*(1.-density*.49);
    float opacity=1.-exp(-density*ds*.0047);
-   sum+=scatter*opacity*trans*mix(vec3(.91,.78,.88),vec3(.39,.24,.55),dusk);
+   sum+=scatter*opacity*trans*mix(vec3(.96,.948,.999),vec3(.52,.39,.57),dusk);
    trans*=1.-opacity;
    if(trans<.025)break;
   }

@@ -1,3 +1,4 @@
+import {towers} from './cumulus.js';
 import {surface,stoneGL,trees as clumps} from './ecology.js';
 import {region} from './regions.js';
 import {bay} from './bay.js';
@@ -60,7 +61,9 @@ function forestFactory(low,map,uniforms){
    matrix.makeScale(width,h,width);matrix.setPosition(trees[j],trees[j+1],trees[j+2]);
    grove.setMatrixAt(j/4,matrix);
   }
-  m.add(grove);return grove;
+  // Cull entire off-screen forests and thin the more distant stands.
+  grove.computeBoundingSphere();grove.boundingSphere.radius+=115;grove.frustumCulled=true;
+  grove.userData.total=grove.count;m.add(grove);return grove;
  };
 }
 const vertex=`
@@ -77,7 +80,7 @@ uniform sampler2D tex;
 float n(vec2 p){return texture2D(tex,p/256.).r;}
 vec3 horizon(vec3 d){
  if(biome>1.5)return mix(vec3(.59,.84,.89),vec3(1.,.86,.67),pow(max(0.,dot(sun,d)),5.));
- if(biome>.5)return mix(vec3(.81,.69,.77),vec3(1.,.825,.65),pow(max(0.,dot(sun,d)),4.));
+ if(biome>.5)return mix(vec3(.69,.65,.74),vec3(1.,.825,.65),pow(max(0.,dot(sun,d)),4.));
  return mix(mix(vec3(.584,.644,.716),vec3(1.,.687,.491),pow(max(0.,dot(sun,d)),3.)),vec3(.17,.125,.39)+vec3(.51,.1,.23)*pow(max(0.,dot(sun,d)),4.),dusk);
 }`;
 const skyShader=base+`
@@ -86,28 +89,63 @@ void main(){
  float s=max(0.,dot(d,sun));
  float y=max(.0,d.y);
  vec3 col=mix(horizon(d), mix(vec3(.12,.24,.39),vec3(.022,.024,.108),dusk),1.-exp(-3.45*y));
- if(biome>1.5)col=mix(horizon(d),vec3(.045,.32,.62),1.-exp(-3.9*y));
+ if(biome>1.5)col=mix(horizon(d),vec3(.014,.296,.67),1.-exp(-3.9*y));
  if(biome>.5&&biome<1.5){
-  vec3 axis=normalize(vec3(-.42,.32,-1.));
-  vec3 q=d-axis;
-  float disc=length(q)/.175;
-  vec2 tilt=mat2(.91,-.42,.42,.91)*q.xy;
-  float ann=length(tilt*vec2(1.,4.7));
-  float rings=(1.-smoothstep(.057,.059,abs(ann-.275)))*(.44+.38*sin(ann*350.));
-  vec3 gas=mix(vec3(.56,.49,.67),vec3(1.,.79,.72),.6+.24*sin(tilt.y*74.+n(tilt*14.)*3.)+.08*cos(tilt.y*285.));
-  col=mix(col,gas*(.78+q.x),1.-smoothstep(.988,1.,disc));
-  if(disc>1.||tilt.y<0.)col=mix(col,vec3(.89,.65,.97),rings);
-  col+=vec3(.24,.17,.36)*exp(-abs(disc-1.)*12.);
+  // A sphere beyond the flying islands. Its lit crescent rotates slowly
+  // behind a separate cloud layer, with thin blue air at the limb.
+  vec3 axis=normalize(vec3(-.104,-.206,-1.));
+  float radius=.536;
+  float along=dot(axis,d);
+  float disc=length(cross(axis,d))/radius;
+  float stars=fract(sin(dot(floor(d.xy*781.),vec2(32.73,17.927)))*41382.);
+  col=mix(vec3(.58,.568,.65),vec3(.015,.053,.124),smoothstep(.0,.48,y));
+  col+=.78*step(.9986,stars)*smoothstep(.24,.69,y);
+  if(along>0.){
+   if(disc<1.){
+    vec3 norm=normalize(d*(along-radius*sqrt(1.-disc*disc))-axis);
+    float light=max(0.,dot(norm,normalize(vec3(-.82,.56,-.19))));
+    vec2 uv=vec2(atan(norm.x,norm.z),asin(clamp(norm.y,-1.,1.)))*6.2;
+    uv.x+=time*.018;
+    float land=n(uv)*.52+n(uv*2.45)*.26+n(uv*7.82)*.15+n(uv*18.9)*.07;
+    vec2 curl=vec2(n(uv*1.57),n(uv.yx*1.81))-.5;
+    vec2 wind=uv*vec2(2.7,6.8)+curl*3.2+time*.009;
+    float band=n(wind)*.47+n(wind*2.45)*.32+n(wind*5.91)*.21;
+    vec3 surface=mix(vec3(.018,.157,.29),vec3(.19,.36,.31),smoothstep(.46,.51,land));
+    surface=mix(surface,vec3(.98,.92,.83),smoothstep(.47,.7,band));
+    float rim=pow(disc,7.);
+    vec3 planet=surface*(.17+light*1.24)+vec3(.026,.052,.085);
+    planet+=vec3(.15,.57,.79)*rim*(.19+light);
+    planet+=vec3(1.,.69,.31)*smoothstep(.48,.59,land)*(1.-light)*pow(n(uv*55.),7.);
+    col=mix(planet,vec3(.86,.666,.61),.7*exp(-y*7.));
+   }
+   col+=vec3(.5,.87,1.)*exp(-abs(1.-disc)*99.)*(.2+.51*max(0.,d.y-d.x));
+  }
  }
  vec2 p=d.xz*2.2/(y+.045)+time*.007;
  float cloud=n(p)*.5+n(p*2.5)*.25+n(p*6.)*.13+n(p*13.)*.075+n(p*30.)*.045;
  float light=smoothstep(.51,.74,cloud);
- col=mix(col,mix(vec3(.99,.975,.91),vec3(.59,.68,.78),light)*mix(vec3(1.,.73,.8),vec3(.52,.35,.61),dusk)+vec3(.28,.09,.01)*s*s,smoothstep(.48,.7,cloud)*smoothstep(.015,.17,y)*.43);
+ col=mix(col,mix(vec3(.99,.975,.91),vec3(.59,.68,.78),light)*mix(vec3(1.,.73,.8),vec3(.52,.35,.61),dusk)+vec3(.28,.09,.01)*s*s,smoothstep(.48,.7,cloud)*smoothstep(.015,.17,y)*(biome>.5&&biome<1.5?.045:.17));
  col+=vec3(.29,.16,.063)*pow(s,21.)+vec3(.59,.39,.23)*pow(s,410.)+vec3(1.)*smoothstep(.99967,.99986,s);
  gl_FragColor=vec4(col,1.);
 }`;
+// Concentrate vertices under the aircraft for crest parallax on low passes.
+const waterVertex=`
+varying vec3 wp;
+uniform float time,biome;
+void main(){
+ vec3 p=(modelMatrix*vec4(position,1.)).xyz;
+ float a=dot(p.xz,vec2(.8,.6))*.036-time*.5943;
+ float b=dot(p.xz,vec2(.94,-.34))*.078-time*.8748;
+ float c=dot(p.xz,vec2(.34,.94))*.166-time*1.276;
+ float m=1.-smoothstep(410.,2300.,distance(cameraPosition.xz,p.xz));
+ float s=(biome>1.5&&biome<2.5?1.:.24)*m;
+ p.y+=s*(.92*sin(a)+.54*sin(b)+.24*sin(c));
+ p.xz+=s*(vec2(.64,.48)*cos(a)+vec2(.36,-.12)*cos(b));
+ wp=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+}`;
 const seaShader=base+`
 uniform sampler2D harbor;
+uniform vec3 contact;uniform vec2 travel;
 uniform vec2 viewSize;
 float swell(vec2 p,vec2 wind,float k,float amplitude,inout vec2 slope){
  float phase=dot(p,wind)*k-time*sqrt(9.81*k);
@@ -124,7 +162,7 @@ void main(){
  vec2 slope=vec2(0.);
  vec2 drift=vec2(1.2,.64)*time;
  vec2 eddy=(p-drift)*.004;
- vec2 sea=p+92.*(vec2(n(eddy),n(eddy.yx+7.2))-.5)+25.*(vec2(n(eddy*3.4),n(eddy.yx*3.4-3.2))-.5);
+ vec2 sea=p+23.*(vec2(n(eddy),n(eddy.yx+7.2))-.5)+9.*(vec2(n(eddy*3.4),n(eddy.yx*3.4-3.2))-.5);
  float wave=swell(sea,vec2(.8,.6),.036,.98,slope);
  wave+=swell(sea,vec2(.94,-.34),.078,.42,slope);
  wave+=swell(sea,vec2(.34,.94),.166,.22,slope);
@@ -157,6 +195,36 @@ void main(){
  if(biome>.5&&biome<1.5)col+=vec3(.097,.073,.12);
  float mask=smoothstep(.008,.045,dot(reflected,vec3(1.)));
  col=mix(col,reflected*vec3(.91,.87,.99),mask*(.45+.3*fresnel)*(1.-smoothstep(800.,6150.,dist)));
+ // Refract the shallow shelf texture under the travelling capillary waves.
+ if(biome>1.5){
+  vec2 bed=p+slope*7.+drift*.09;
+  float shoal=n(bed*.0034)*.59+n(bed*.008)*.26+n(bed*.034)*.15;
+  float reef=smoothstep(.33,.74,shoal);
+  float stones=smoothstep(.56,.76,n(bed*.095)*.73+n(bed*.238)*.27);
+  vec3 floorColor=mix(vec3(.005,.245,.41),vec3(.02,.753,.696),reef);
+  if(biome>2.5)floorColor*=vec3(.68,.85,.76);
+  float web=pow(max(0.,1.-abs(lace-1.)*4.),3.);
+  floorColor*=1.-.38*stones;
+  floorColor+=vec3(.28,.345,.22)*web*reef;
+  col=mix(col,floorColor,(.24+.39*reef)*(1.-.9*mask)*(1.-fresnel)*(1.-smoothstep(550.,3400.,dist)));
+  float breaker=smoothstep(.81,1.62,wave+.78*(n(p*.27+time*.52)-.48));
+  float fleck=smoothstep(.42,.73,n(p*.55-drift)+.19*(n(p*1.36)-.5));
+  col=mix(col,vec3(.86,.98,.975),breaker*(.18+.81*fleck)*(1.-smoothstep(180.,1450.,dist)));
+ }
+ float age=time-contact.y;
+ if(age>=0.&&age<4.){
+  vec2 q=p-contact.xz-travel*age*6.;
+  vec2 radial=vec2(dot(q,travel),dot(q,vec2(travel.y,-travel.x)));
+  vec2 breaks=q*.42+time*vec2(.85,.24);
+  float surfNoise=n(breaks)*.53+n(breaks*3.1)*.29+n(breaks*8.3)*.18;
+  float edge=length(radial*vec2(.76,1.))+(surfNoise-.5)*3.7+(n(q*.17)-.5)*2.3;
+  float radius=3.+age*14.;
+  float front=1.-smoothstep(.01,1.5+age,abs(edge-radius));
+  float rings=pow(.5+.5*cos(edge*1.47-time*9.),4.);
+  float bubbles=smoothstep(.24,.84,surfNoise);
+  float froth=1.-smoothstep(radius*.46,radius+4.,edge);
+  col=mix(col,vec3(.88,.97,1.),clamp(front*(.15+bubbles*.63)+froth*(.11+bubbles*.81)+rings*.21*froth,0.,1.)*(1.-smoothstep(.35,4.,age)));
+ }
  // Scattering in low sea fog. Integrate from the water back towards the eye.
  if(biome>.5&&biome<1.5){
   vec3 path=view*min(1.,275./max(1.,cameraPosition.y));
@@ -167,7 +235,7 @@ void main(){
    float f=.61*n(u)+.27*n(u*3.7+pt.y*.007)+.12*n(u*11.+time*.048);
    float a=smoothstep(.37,.69,f)*exp(-abs(pt.y-115.)*.009);
    vec3 fog=mix(vec3(.63,.52,.65),vec3(1.,.843,.747),smoothstep(20.,200.,pt.y)+.13*f);
-   col=mix(col,fog,1.-exp(-.00138*len*a));
+   col=mix(col,fog,1.-exp(-.00086*len*a));
   }
  }
  if(biome>2.5)col+=vec3(.018,.108,.086)*(.23+coverage*.96);
@@ -201,11 +269,16 @@ export function makeWorld(scene,low,gpu=true,map=0){
  scene.fog=new T.FogExp2(0xb997be,.000138);
  const tex=new T.DataTexture(field,256,256,T.RedFormat);
  tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.generateMipmaps=true;tex.minFilter=T.LinearMipmapLinearFilter;tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
- const uniforms={biome:{value:map},dusk:{value:0},viewSize:{value:new T.Vector2()},sun:{value:sun},tex:{value:tex},time:{value:0}};
+ const uniforms={contact:{value:new V(0,-9,0)},travel:{value:new T.Vector2()},biome:{value:map},dusk:{value:0},viewSize:{value:new T.Vector2()},sun:{value:sun},tex:{value:tex},time:{value:0}};
  const port=map?region(scene,gpu,low,uniforms,map):bay(scene,gpu,low,uniforms);
  const material=(fragmentShader,side)=>new T.ShaderMaterial({vertexShader:vertex,fragmentShader,side,uniforms});
  const sky=new T.Mesh(new T.SphereGeometry(29000,32,20),material(skyShader,T.BackSide));
- const ocean=new T.Mesh(new T.PlaneGeometry(51000,51000).rotateX(-Math.PI/2),material(seaShader,T.DoubleSide));
+ const tiles=gpu?(low?104:172):1;
+ const surfaceMesh=new T.PlaneGeometry(2,2,tiles,tiles).rotateX(-Math.PI/2);
+ const pos=surfaceMesh.attributes.position;
+ const warp=t=>t*(228+1770*t*t+23502*t**6);
+ for(let i=0;i<pos.count;i++)pos.setXYZ(i,warp(pos.getX(i)),0,warp(pos.getZ(i)));
+ const ocean=new T.Mesh(surfaceMesh,new T.ShaderMaterial({uniforms,vertexShader:waterVertex,fragmentShader:seaShader,side:T.DoubleSide}));
  scene.add(sky,ocean);
  const forest=gpu&&map!==2?forestFactory(low,map,uniforms):null;
  const islands=[],clouds=[],mat=new T.MeshPhongMaterial({vertexColors:true,shininess:2,specular:0x050505});
@@ -311,6 +384,7 @@ export function makeWorld(scene,low,gpu=true,map=0){
    const proxy=new T.Mesh(geo,mirrorRock);proxy.scale.y=-1;port.mirror.add(proxy);reflectionLand.push([m,proxy]);
   }
  }
+ const clouds3D=gpu?towers(scene,uniforms,low,map):null;
  const skyPass=gpu?atmosphere(scene,low,sun,islands,uniforms.dusk):null;
  const weather=gpu?(renderer,c,t)=>{
   renderer.shadowMap.enabled=true;renderer.getDrawingBufferSize(uniforms.viewSize.value);
@@ -337,8 +411,9 @@ export function makeWorld(scene,low,gpu=true,map=0){
  for(const pos of port.spray||[]){
   for(let i=0;i<(low?2:5);i++){
    const sprite=new T.Sprite(new T.SpriteMaterial({map:fluff,transparent:true,opacity:.78,depthWrite:false,color:0xc7e4f1}));
-   sprite.scale.set(139+rand()*95,44+rand()*54,1);sprite.position.copy(pos);
-   sprite.position.x+=rand()*79-40;sprite.position.y+=i*13;
+   sprite.scale.set(158+rand()*152,82+rand()*104,1);sprite.position.copy(pos);
+   sprite.position.x+=rand()*79-40;sprite.position.y+=i*17;
+   sprite.userData.base=sprite.position.clone();sprite.userData.phase=rand()*6.28;
    clouds.push(sprite);scene.add(sprite);
   }
  }
@@ -356,19 +431,35 @@ export function makeWorld(scene,low,gpu=true,map=0){
  }
  const lightSky=new T.Color([0x9dabb5,0xecbead,0x9eb1c0,0x8fb6c2][map]),nightSky=new T.Color(0x524683);
  return {weather, strike:port.strike,
+  splash(p,t,f){
+   if(!p){uniforms.contact.value.y=-9;return}
+   uniforms.contact.value.set(p.x,t,p.z);
+   uniforms.travel.value.set(f.x,f.z).normalize();
+  },
   update(p,t){
-   port.update(p,t);
+   port.update(p,t);clouds3D?.(p,t);
    const dusk=uniforms.dusk.value=(map>1?.17:map===1?.43:1)*(.5-.5*Math.cos(.036*t+.62));
    scene.fog.color.copy(lightSky).lerp(nightSky,dusk);
    sun.set(.44+.145*Math.sin(t*.015),map>1?.46-.16*dusk:.289-.193*dusk,-.93).normalize();
    key.target.position.copy(p);key.position.copy(p).addScaledVector(sun, 40);key.intensity=2.44-1.53*dusk;
    sky.position.copy(p);ocean.position.set(p.x,0,p.z);uniforms.time.value=t;
-   for(const {m,detail,coarse,grove} of islands){
+   for(const {m,detail,coarse,grove,rx,rz} of islands){
     wrap(m,p);const dist=m.position.distanceToSquared(p);
-    if(grove)grove.visible=dist<(low?2.5e7:4.6e7);
+    if(grove){
+     grove.visible=dist<(low?2.5e7:4.6e7);
+     const range=Math.sqrt(dist)-Math.max(rx,rz)*.72;
+     grove.count=Math.floor(grove.userData.total*(1-.79*clamp((range-1250)/(low?1900:3200))));
+    }
     m.visible=dist<2.45e8;m.geometry.setIndex(dist>5.8e7?coarse:detail);
    }
-   for(const m of clouds){m.position.x+=(m.userData.drift||0)*(t-(m.userData.last??t));m.userData.last=t;wrap(m,p);m.visible=m.position.distanceToSquared(p)<1.7e8}
+   for(const m of clouds){
+    if(m.userData.base){
+     const phase=m.userData.phase+t*.87;
+     m.position.copy(m.userData.base);
+     m.position.x+=Math.sin(phase)*19;m.position.y+=9*Math.cos(phase*1.5);
+     m.material.opacity=.63+.18*Math.sin(phase*1.3);
+    }
+    m.position.x+=(m.userData.drift||0)*(t-(m.userData.last??t));m.userData.last=t;wrap(m,p);m.visible=m.position.distanceToSquared(p)<1.7e8}
   },
   ground(p,landOnly=false){
    let h=landOnly?0:port.height(p);

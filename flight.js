@@ -11,14 +11,14 @@ const bearing=v=>Math.atan2(v.x,-v.z);
 const approach=(old,val,rate,dt)=>old+(val-old)*(1-Math.exp(-rate*dt));
 export class Flight{
  constructor(canvas,sound,low,map=0,model=0){
-  this.map=map;this.model=model;
+  this.low=low;this.map=map;this.model=model;
   this.sound=sound;
   const scene=this.scene=new T.Scene();
   const context=canvas.getContext('webgl2',{antialias:!low,powerPreference:'high-performance',alpha:false});
   this.renderer=context?new T.WebGLRenderer({canvas,context,antialias:!low}):new SoftwareRenderer(canvas);
   this.camera=new T.PerspectiveCamera(59,1,.6,35000);
   this.world=makeWorld(scene,low||!context,!!context,map);
-  this.fx=effects(scene);this.course=circuit(scene,map);
+  this.fx=effects(scene,low,this.world.ground);this.course=circuit(scene,map);
   this.player=airframe(false,model);scene.add(this.player);
   this.exhaust=engines(this.player);this.ports=cannonPorts(this.player);
   this.trails=[this.fx.vortex(-1),this.fx.vortex(1)];
@@ -32,14 +32,14 @@ export class Flight{
   this.renderer.setPixelRatio(dpr);
   this.renderer.setSize(w,h,false);
   this.camera.aspect=w/h;
-  this.camera.fov=w<h?70:58;this.camera.updateProjectionMatrix();
+  this.camera.fov=(w<h?70:58)+(this.lens||0);this.camera.updateProjectionMatrix();
  }
  start(free,racing=false,room=null){
   this.racing=racing;this.room=room;this.course.start(racing);this.gate=0;this.penalty=0;
   this.waitPenalty=0;this.countdown=0;this.nextPacket=0;this.burst=0;
   if(this.rivals)for(const other of this.rivals)this.scene.remove(other.jet);
   this.rivals=[];
-  this.cameraMode=0;this.orbit=0;this.fx.reset();this.barrel=0;
+  this.cameraMode=0;this.orbit=0;this.wide=0;this.fx.reset();this.barrel=0;
   for(const m of [this,...this.foes])for(const port of m.ports){
    port.lit=0;port.flash.material.opacity=port.core.material.opacity=0;
   }
@@ -70,6 +70,26 @@ export class Flight{
    this.exhaust(this.speed,0);
    this.enemies=free?[]:this.rivals.slice();
   }else if(!free)this.newWave();
+  this.resetMotion();
+ }
+ resetMotion(){
+  this.rollRate=this.pitchRate=this.lens=this.camRoll=this.surge=0;
+  this.camYaw=this.yaw;this.camPitch=this.pitch;this.crash=null;
+  this.forward=dir(this.yaw,this.pitch);
+  this.world.splash(null);this.sprayWait=0;
+  this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
+  this.player.visible=true;this.exhaust(this.speed,this.time);
+ }
+ follow(dt){
+  // Independent camera boom and gaze. The jet moves across frame before the horizon catches up.
+  this.wide=approach(this.wide,this.cameraMode===3?1:0,3.24,dt);
+  this.orbit=approach(this.orbit,[0,.72,1.43,0][this.cameraMode],5.2,dt);
+  this.camYaw+=angle(this.yaw-this.camYaw)*(1-Math.exp(-(4.25-this.wide*1.32)*dt));
+  this.camPitch=approach(this.camPitch,this.pitch,5.6,dt);
+  this.camRoll=approach(this.camRoll,this.roll*(.45-.23*this.wide),3.15,dt);
+  this.surge=approach(this.surge,this.boost?1:0,5.6,dt);
+  const velocity=clamp((this.speed-218)/135);
+  this.lens=approach(this.lens,velocity*6.8+this.surge*2.65+Math.abs(Math.sin(this.roll))*2.75,4.4,dt);
  }
  tell(str,time=1.6){this.notice=str;this.timer=time}
  newWave(){
@@ -88,26 +108,53 @@ export class Flight{
  }
  destroy(e,missile){
   e.jet.visible=false;e.trail(e.p,0,true);this.enemies.splice(this.enemies.indexOf(e),1);
-  this.fx.boom(e.p,1.15);this.sound.fx(410,1.7,2.4);
+  this.fx.boom(e.jet,e.v);this.sound.fx(410,1.7,2.4);
   const pts=(missile?500:650)+(this.tracking?0:150);this.score+=pts;this.kills++;
   this.tell('SPLASH   +'+pts);
   if(!this.enemies.length)this.interval=3.3;
  }
  end(reason){
-  if(this.finish)return;
-  if(this.racing&&reason!=='Course complete'&&this.gate<this.course.path.length){
-   this.course.reset(this);return;
+  if(this.finish||this.crash)return;
+  const impact=!['Mission complete','Course complete','Victory'].includes(reason);
+  const reset=impact&&this.racing&&this.gate<this.course.path.length;
+  if(!reset){
+   if(this.room&&!this.free&&reason!=='Victory')this.room.send({kind:'out'});
+   this.finish=reason;this.delay=impact?2.85:1.35;
   }
-  if(this.room&&!this.free&&reason!=='Victory')this.room.send({kind:'out'});
-  this.finish=reason;this.delay=reason==='Mission complete'?1:1.65;
-  if(!['Mission complete','Course complete','Victory'].includes(reason)){
-   this.player.visible=false;this.fx.boom(this.p,.28);this.sound.fx(460,2,3);
+  if(impact){
+   const water=reason==='Water impact',air=reason==='Shot down';
+   const v=this.forward.clone().multiplyScalar(this.speed);
+   this.crash={age:0,water,air,reset,origin:this.p.clone(),eye:this.camera.position.clone(),q:this.camera.quaternion.clone()};
+   this.player.visible=false;this.fx.boom(this.player,v,reason);
+   this.sound.fx(water?1320:455,water?2.4:2,2.5);
+   this.sound.fx(174,1.44,2.2);
+   if(water)this.world.splash(this.p,this.time,this.forward);
   }
+ }
+ impactView(c){
+  const {age:t,water,air,origin,eye,q}=this.crash;
+  const expand=1-Math.exp(-2.3*t),blend=1-Math.exp(-10*t);
+  const heading=dir(this.yaw),right=dir(this.yaw+Math.PI/2);
+  const focus=origin.clone().addScaledVector(heading,water?16*expand:air?this.speed*.46*(1-Math.exp(-t*.68)):5*expand);
+  focus.y+=water?8*expand:air?this.forward.y*this.speed*.32*t-2*t*t:5*expand;
+  const pos=focus.clone().addScaledVector(heading,-30-(water?28:18)*expand).addScaledVector(right,expand*(18+11*t));
+  pos.y+=12+expand*(water?20:12);
+  pos.y=Math.max(pos.y,this.world.ground(pos,true)+6);
+  c.position.copy(eye).lerp(pos,blend);
+  c.position.y=Math.max(2,c.position.y);
+  c.up.set(0,1,0);c.lookAt(focus);
+  c.quaternion.slerp(q,1-blend);
+  const shock=Math.exp(-5*t)*.046;
+  c.rotateX(shock*Math.sin(t*65));c.rotateZ(shock*Math.cos(t*49));
  }
  fly(dt,input){
   const {keys,x,y}=input,held=(...codes)=>codes.some(k=>keys.has(k));
-  let turn=clamp(x+held('ArrowRight','KeyD')-held('ArrowLeft','KeyA'));
-  let pull=clamp(y+held('ArrowUp','KeyW')-held('ArrowDown','KeyS'));
+  const shape=v=>{
+   const a=Math.max(0,(Math.abs(v)-.038)/.962);
+   return Math.sign(v)*a*(.58+.42*a);
+  };
+  let turn=clamp(shape(x)+held('ArrowRight','KeyD')-held('ArrowLeft','KeyA'));
+  let pull=clamp(shape(y)+held('ArrowUp','KeyW')-held('ArrowDown','KeyS'));
   this.tracking=held('KeyE')&&!!this.target;
   if(this.tracking){
    const a=this.target.p.clone().sub(this.p).addScaledVector(this.target.v,.25);
@@ -119,14 +166,25 @@ export class Flight{
   this.boost=held('ShiftLeft','ShiftRight');
   const speed=held('KeyB')?122:this.boost?[341,375,320][this.model]:218;
   this.speed=approach(this.speed,speed-24*Math.sin(this.pitch),.86,dt);
-  // Manual inputs command rates. Neutral controls retain bank and pitch.
-  const bankLimit=[1.44,1.37,1.51][this.model];
-  if(this.tracking)this.roll=approach(this.roll,-turn*[1.14,1.02,1.24][this.model],4.65,dt);
-  else if(Math.abs(turn)>.035)this.roll=clamp(this.roll-turn*dt*[1.64,1.48,1.93][this.model],-bankLimit,bankLimit);
-  if(Math.abs(pull)<.035&&!this.tracking)pull=0;
+  // Exponential actuator response, integrated analytically for equal handling at 30/60/120 Hz.
+  // A released stick damps angular velocity only. No bank or pitch target in manual flight.
+  const drive=(key,rate,tau)=>{
+   const v=this[key],next=approach(v,rate,1/tau,dt);
+   this[key]=!rate&&Math.abs(next)<.0003?0:next;
+   return rate*dt+(v-this[key])*tau;
+  };
+  const limit=[1.44,1.37,1.51][this.model];
+  if(this.tracking){
+   this.rollRate=this.pitchRate=0;
+   this.roll=approach(this.roll,-turn*[1.14,1.02,1.24][this.model],4.65,dt);
+   this.pitch=clamp(this.pitch+pull*dt*.76,-1.18,1.18);
+  }else{
+   this.roll=clamp(this.roll+drive('rollRate',-turn*[1.54,1.43,1.78][this.model],.081),-limit,limit);
+   this.pitch=clamp(this.pitch+drive('pitchRate',pull*.72,.065),-1.18,1.18);
+   if(Math.abs(this.roll)>=limit)this.rollRate=0;
+   if(Math.abs(this.pitch)>=1.18)this.pitchRate=0;
+  }
   this.yaw-=[1,.89,1.18][this.model]*Math.sin(this.roll)*dt*(.82+68/this.speed);
-  this.pitch=clamp(this.pitch+pull*dt*.76,-1.18,1.18);
-
   this.forward=dir(this.yaw,this.pitch);
   this.p.addScaledVector(this.forward,this.speed*dt);
   if(this.p.y>=5100){this.p.y=5100;if(this.timer<=0)this.tell('CEILING  •  PITCH DOWN',1)}
@@ -139,6 +197,18 @@ export class Flight{
    this.trails[i](pos,clamp((turnLoad-.49)*2.3,0,1),this.player.quaternion,dt);
   }
   const h=this.world.ground(this.p,true);
+  this.sprayWait-=dt;
+  if(h===0&&this.p.y<23&&this.p.y>2&&this.sprayWait<=0){
+   // Jet wash entrains water during very low passes.
+   const load=1-this.p.y/23;
+   this.sprayWait=this.low?.048:.026;
+   for(const side of [-1,1]){
+    const out=dir(this.yaw+side*Math.PI/2);
+    const base=this.p.clone().addScaledVector(out,4).addScaledVector(this.forward,-6);
+    base.y=.12;
+    this.fx.spawn('spray',base,out.multiplyScalar(5+16*load).setY(5+10*load),.58,2+load*5,0xb5e9fa);
+   }
+  }
   if(this.world.strike(this.p)){this.end("Structure impact");return}
   this.warning=this.p.y-h<140||this.p.y+this.forward.y*340<this.world.ground(this.p.clone().addScaledVector(this.forward,340))+60;
   if(this.p.y<h+3)this.end(h>0?'Terrain impact':'Water impact');
@@ -225,7 +295,16 @@ export class Flight{
     const rel=q.clone().sub(p),t=clamp(rel.dot(path)/Math.max(path.lengthSq(),1e-9),-1,0);
     return rel.addScaledVector(path,-t).length();
    };
-   if(p.y<=this.world.ground(p,true)||this.world.strike(p)){shot.age=shot.life;this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda)}
+   if(p.y<=this.world.ground(p,true)||this.world.strike(p)){
+    shot.age=shot.life;
+    if(p.y<1){
+     const impact=p.clone().setY(.1);
+     if(v.y<-.1)impact.addScaledVector(v,Math.max(-dt,Math.min(0,-p.y/v.y)));
+     impact.y=.2;
+     this.fx.spawn('spray',impact,new V(0,18,0),.73,enemy?19:6,0xf0ffff);
+     if(enemy)this.world.splash(impact,this.time,v);
+    }else this.fx.spawn('smoke',p,new V(0,35,0),.84,25,0xf5edda);
+   }
    else if(type==='hostile'){
     if(hit(this.p)<27){
      shot.age=shot.life;this.flash=.45;this.health=Math.max(0,this.health-14);
@@ -261,7 +340,7 @@ export class Flight{
   let best=null,weight=-Infinity;
   for(const e of this.rivals){
    if(room.dead.has(e.id)){
-    if(e.jet.visible){e.hp=0;e.jet.visible=false;this.fx.boom(e.p,.7)}
+    if(e.jet.visible){e.hp=0;e.jet.visible=false;this.fx.boom(e.jet,e.v)}
     continue;
    }
    const state=room.states.get(e.id);
@@ -291,6 +370,19 @@ export class Flight{
  tick(dt,input){
   if(this.waitPenalty>0){this.waitPenalty=Math.max(0,this.waitPenalty-dt);return}
   if(this.countdown>0){this.countdown=Math.max(0,this.countdown-dt);return}
+  if(this.crash){
+   const hit=this.crash;
+   hit.age+=dt;
+   const step=dt*(.48+.52*(1-Math.exp(-hit.age*1.45)));
+   this.fx.tick(step);this.world.update(this.p,this.time+hit.age);
+   if(hit.reset){
+    if(hit.age>=.92){
+     this.course.reset(this);
+     if(this.room)this.waitPenalty=Math.max(0,2-hit.age);
+    }
+   }else this.delay-=dt;
+   return;
+  }
   this.time+=dt;this.flash=Math.max(0,this.flash-dt);this.hit=Math.max(0,this.hit-dt);this.timer-=dt;
   this.fx.tick(dt);
   for(const m of [this,...this.enemies])for(const gun of m.ports){
@@ -301,8 +393,8 @@ export class Flight{
   }
   if(this.finish){this.delay-=dt;return}
   this.fly(dt,input);this.world.update(this.p,this.time);
-  this.orbit=approach(this.orbit,[0,.72,1.43][this.cameraMode],5.5,dt);
-  this.camRoll=approach(this.camRoll,this.roll*.32,3.5,dt);
+  if(this.crash)return;
+  this.follow(dt);
   if(this.room)this.network(dt);
   if(this.racing&&!this.finish)this.course.step(this);
   if(this.free||this.finish)return;
@@ -319,20 +411,24 @@ export class Flight{
  render(){
   const c=this.camera,portrait=c.aspect<1;
   const depth=portrait?Math.max(27,14/c.aspect):Math.max(20,31/c.aspect);
-  const angle=this.orbit;
-  const tilt=Math.min(1,angle*1.6);
-  const distance=depth*(1.-tilt*(portrait?.07:.12))*(1.+.1*angle);
-  const lift=distance*((portrait?.238:.354)+tilt*(.174-.23*angle));
-  const offset=new V(-Math.sin(angle)*distance,lift,Math.cos(angle)*distance).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
+  const orbit=this.orbit,tilt=Math.min(1,orbit*1.6),t=this.time;
+  const zoom=this.lens*(1-tilt*.77)+this.wide*5;
+  const desired=(portrait?70:58)+zoom;
+  if(Math.abs(c.fov-desired)>.002){c.fov=desired;c.updateProjectionMatrix()}
+  const distance=depth*(1.-tilt*(portrait?.07:.12))*(1.+.1*orbit+.048*this.surge+this.wide*.92);
+  const lift=distance*((portrait?.231:.328)+tilt*(.197-.23*orbit)+this.wide*.144);
+  const yawLag=clamp(angle(this.yaw-this.camYaw),-.31,.31)*(1-tilt);
+  const pitchLag=(this.pitch-this.camPitch)*(1-tilt);
+  const arm=new T.Euler(this.pitch-pitchLag,-this.yaw+yawLag,this.camRoll,'YXZ');
+  const offset=new V(-Math.sin(orbit)*distance,lift,Math.cos(orbit)*distance).applyEuler(arm);
   c.position.copy(this.p).add(offset);
-  const shake=this.flash*.032;
-  c.rotation.set(this.pitch-(portrait?.10:.11)+Math.sin(this.time*54)*shake,-this.yaw+Math.cos(this.time*49)*shake,this.camRoll,'YXZ');
-  if(angle>.001){
-   const aim=new V(0,0,-1.45).applyQuaternion(this.player.quaternion).add(this.p);
-   c.up.set(0,1,0).applyEuler(new T.Euler(this.pitch,-this.yaw,this.camRoll,'YXZ'));
-   c.lookAt(aim);
-   c.rotateX((1-tilt)*(portrait?.123:.22));
-  }
+  c.position.y=Math.max(1.6,c.position.y);
+  const shake=this.flash*.032+.0023*this.surge+.0012*Math.abs(this.rollRate);
+  c.up.set(0,1,0).applyEuler(arm);
+  c.lookAt(this.p.clone().addScaledVector(this.forward,1.45));
+  c.rotateY(-yawLag*(portrait?.36:.69)+Math.cos(t*47)*shake);
+  c.rotateX((1-tilt)*((portrait?.12:.19)-this.wide*.061+pitchLag*.46)+Math.sin(t*53)*shake);
+  if(this.crash)this.impactView(c);
   this.world.weather?.(this.renderer,c,this.time);
   this.renderer.render(this.scene,c);
  }

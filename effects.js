@@ -1,23 +1,23 @@
+import {puff,breakUp,panelStep} from './impact.js';
 import * as T from './three.lib.js';
 import {glow} from './jet.js';
 const V=T.Vector3;
-export function effects(scene){
+export function effects(scene,low,ground){
  const active=[],pool={},trails=[];
  const streak=new T.CylinderGeometry(1,1,1,6).rotateX(Math.PI/2);
- const fragment=new T.BoxGeometry(1,.32,1.6);
+
  const Y=new V(0,0,1);
  function spawn(kind,p,v,life,size,color,width=1){
   const bin=pool[kind]??=[];
   let mesh=bin.pop();
   if(!mesh){
-   if(kind==='debris')mesh=new T.Mesh(fragment,new T.MeshPhongMaterial());
-   else if(kind==='bolt')mesh=new T.Mesh(streak,new T.MeshBasicMaterial());
-   else mesh=new T.Sprite(new T.SpriteMaterial({map:glow,transparent:true,depthWrite:false,blending:kind==='smoke'?T.NormalBlending:T.AdditiveBlending}));
+   if(kind==='bolt'||kind==='drop'||kind==='spark')mesh=new T.Mesh(streak,new T.MeshBasicMaterial());
+   else mesh=new T.Sprite(new T.SpriteMaterial({map:['spray','fire','soot'].includes(kind)?puff():glow,transparent:true,depthWrite:false,blending:['smoke','soot','spray'].includes(kind)?T.NormalBlending:T.AdditiveBlending}));
   }
   mesh.visible=true;scene.add(mesh);mesh.material.color.set(color);mesh.material.opacity=1;mesh.position.copy(p);
   mesh.scale.setScalar(size);
-  if(kind==='bolt'){mesh.scale.set(width,width,size);mesh.quaternion.setFromUnitVectors(Y,v.clone().normalize())}
-  const a={kind,mesh,v,age:0,size,life,bin};active.push(a);return a;
+  if(kind==='bolt'||kind==='spark'||kind==='drop'){mesh.scale.set(width,width,size);mesh.quaternion.setFromUnitVectors(Y,v.clone().normalize())}
+  const a={kind,mesh,v,age:0,size,life,bin,width};active.push(a);return a;
  }
  // The projectile is a point. Its luminous streak occupies only the path already travelled.
  function tracer(origin,v,hostile){
@@ -37,16 +37,8 @@ export function effects(scene){
   const width=a.hostile?.31:Math.min(.44,.064+a.age*.9);
   mesh.scale.set(width,width,length);mesh.visible=true;
  }
- function boom(p,r=1){
-  spawn('flash',p,new V(),.44,330*r,0xff9a41);
-  spawn('flash',p,new V(),.21,220*r,0xfff4c2);
-  for(let i=0;i<22;i++){
-   const v=new V().randomDirection().multiplyScalar((Math.random()*85+25)*r);
-   spawn('flame',p,v.clone(),.48+Math.random()*.67,50*r, i%2?0xff6614:0xffbc43);
-   if(i%2===0)spawn('debris',p,v,1.9+Math.random(),r*(1.3+Math.random()*3.6),0x322f35);
-   if(i%3===0)spawn('smoke',p,v.clone().multiplyScalar(.43),2+Math.random()*1.9,93*r,0x2a292c);
-   spawn('bolt',p,v.clone().multiplyScalar(1.65),.4+Math.random()*.5,11*r,0xffbc56,r*.65);
-  }
+ function boom(jet,v,kind='Shot down'){
+  breakUp(scene,jet,v,kind,active,spawn,low,ground);
  }
  // Each sample retains the original wingtip position as the jet flies away.
  // Two helical filaments circulate in opposite senses on the left and right wings.
@@ -104,17 +96,33 @@ export function effects(scene){
   for(let i=active.length-1;i>=0;i--){
    const a=active[i],{kind,mesh,v,bin}=a;
    a.age+=dt;const u=a.age/a.life;
-   if(u>=1){scene.remove(mesh);bin.push(mesh);active.splice(i,1);continue}
+   if(u>=1){scene.remove(mesh);bin?.push(mesh);active.splice(i,1);continue}
    if(a.tip){advanceRound(a,dt);continue}
    mesh.position.addScaledVector(v,dt);
    if(kind==='smoke'){
     v.x+=(7-v.x)*dt*.69;v.z+=(-3-v.z)*dt*.48;
     v.y+=(11-v.y)*dt*.8;mesh.material.rotation+=dt*.29;
    }else if(kind==='flame'){v.multiplyScalar(Math.exp(-2.15*dt));v.y+=28*dt}
-   if(kind==='debris'){
-    v.y-=50*dt;mesh.rotation.x+=dt*6;mesh.rotation.y+=dt*3;
-    if(u<.73&&Math.random()<dt*29)spawn('smoke',mesh.position,new V(0,6,0),1.29,18,0x353034);
-    if(u<.42)spawn('flame',mesh.position,new V(),.15,15,0xff6921);
+   if(kind==='panel'){panelStep(a,dt,spawn);continue}
+   if(kind==='spark'||kind==='drop'){
+    v.multiplyScalar(Math.exp(-dt*1.26));v.y-=9.81*dt;
+    mesh.quaternion.setFromUnitVectors(Y,v.clone().normalize());
+    const width=a.width*(1-u*u);
+    mesh.scale.set(width,width,Math.min(a.size,v.length()*.042));
+    if(mesh.position.y<0)a.age=a.life;
+   }else if(kind==='spray'){
+    v.multiplyScalar(Math.exp(-dt*1.14));v.y-=9.81*dt;
+    mesh.scale.setScalar(a.size*(.27+1.62*Math.sqrt(u)));
+    mesh.material.opacity=.83*(1-u)*Math.min(1,a.age*19);
+    mesh.material.rotation+=dt*.32;
+    if(mesh.position.y< -a.size*.22)a.age=a.life;
+   }else if(kind==='soot'||kind==='fire'){
+    const fire=kind==='fire';
+    v.multiplyScalar(Math.exp(-dt*(fire?2.32:1.68)));v.y+=dt*(fire?18:11);
+    mesh.material.rotation+=dt*(fire?1.3:.42);
+    mesh.scale.setScalar(a.size*(fire?.32+1.22*Math.sin(Math.PI*u):.42+1.68*Math.sqrt(u)));
+    mesh.material.opacity=fire?Math.pow(1-u,1.4):.95*(1-u)*Math.min(1,u*9);
+    if(fire)mesh.material.color.setRGB(1,.48*(1-u)**4+.028,.075*(1-u)**7);
    }else if(kind==='mist'){
     mesh.material.opacity=a.strength*(1-u)**2*.11;mesh.scale.setScalar(.76+u*2.35);
    }else if(kind!=='bolt'){
@@ -143,9 +151,9 @@ export class AudioBus{
  }
  level(active,speed=210){
   if(!this.ctx)return;const t=this.ctx.currentTime;
-  this.lp.frequency.setTargetAtTime(speed*1.95,t,.13);
+  this.lp.frequency.setTargetAtTime(Math.max(30,speed*1.95),t,.13);
   this.whine.frequency.setTargetAtTime(175+speed*1.85,t,.09);
-  this.gain.gain.setTargetAtTime(active&&!this.muted?.46:0,t,.04);
+  this.gain.gain.setTargetAtTime(active&&!this.muted?(speed?.46:.18):0,t,speed?.04:.46);
  }
  fx(freq,duration,volume,tone=false){
   const c=this.ctx;if(!c||this.muted)return;
