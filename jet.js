@@ -29,12 +29,12 @@ function alloyMap(){
 const alloy=alloyMap();
 // Direct light uses Three's metallic workflow. A low-cost sky lobe and a
 // horizon reflection keep the curved canopy readable at steep bank angles.
-function finish(plates){
+function finish(plates,model){
  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.6,roughness:.4});
  mat.onBeforeCompile=s=>{
-  s.uniforms.alloy={value:alloy};s.uniforms.plates={value:plates};
+  s.uniforms.variant={value:model};s.uniforms.alloy={value:alloy};s.uniforms.plates={value:plates};
   s.vertexShader='attribute vec3 draft;attribute float part;varying float tag;varying vec3 localP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalP=draft;tag=part;');
-  s.fragmentShader='uniform sampler2D alloy,plates;varying vec3 localP;varying float tag;\n'+s.fragmentShader
+  s.fragmentShader='uniform float variant;uniform sampler2D alloy,plates;varying vec3 localP;varying float tag;\n'+s.fragmentShader
    .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
     vec3 q=localP;
     float glass=1.-step(.4,abs(tag-2.)),nozzle=step(2.5,tag),skin=1.-step(.5,tag);
@@ -47,7 +47,14 @@ function finish(plates){
     metalnessFactor=mix(.61+nozzle*.28,.08,max(glass,bright));
     float recess=smoothstep(.01,.33,abs(abs(q.x)-1.15)+abs(q.y-.52));
     float occlusion=mix(.56,1.,recess)*mix(.55,1.,smoothstep(.0,.37,abs(abs(q.x)-2.22)+abs(q.y-.22)));
-    diffuseColor.rgb*=clamp(1.+etch*2.16,.25,1.9)*occlusion;
+    if(variant>.5&&variant<1.5&&skin>.5){
+     vec2 p=q.xz+vec2(.3*sin(q.z*3.4),.17*sin(q.x*2.3));
+     float cloud=sin(1.36*p.x+.62*p.y)+cos(1.05*p.y-1.2*p.x)+.47*sin(p.y*3.28+p.x*.94);
+     diffuseColor.rgb*=mix(.71,1.18,smoothstep(-.03,.4,cloud));
+    }
+    diffuseColor.rgb*=clamp(1.+etch*1.46,.42,1.5)*occlusion;
+    metalnessFactor=mix(metalnessFactor,.34,skin);
+    roughnessFactor=mix(roughnessFactor,.54,skin*.65);
    `)
    .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
     vec3 dents=vec3(dFdx(etch),dFdy(etch),0.)*.128+(detailMap.rgb-vec3(.50,.50,.97))*.26;
@@ -66,7 +73,7 @@ function finish(plates){
     outgoingLight+=bounce*(.08+metalnessFactor*.43+.96*rim+glass*.55)*(1.-roughnessFactor)*occlusion;
     outgoingLight+=vec3(.15,.04,.002)*bright+vec3(.064,.076,.1)*nozzle*rim;
     outgoingLight=mix(outgoingLight,vec3(.011,.015,.024)+bounce*vec3(.91,.52,.21)*(.39+rim),glass);
-    float panel=clamp(1.+etch*3.8,.28,1.34);
+    float panel=clamp(1.+etch*1.76,.46,1.24);
     outgoingLight*=panel*(1.-.24*skin*(1.-smoothstep(.0,.43,abs(abs(q.x)-2.04))));
     outgoingLight=outgoingLight/(vec3(1.)+outgoingLight*.73);
     #include <opaque_fragment>`);
@@ -144,7 +151,7 @@ export function engines(plane){
    const flicker=.971+.018*Math.sin(time*81+side)+.011*Math.sin(time*123);
    jet.scale.z=(1.66+power*5.84)*flicker;
    uniforms.power.value=power;uniforms.clock.value=time+side*.4;
-   core.material.opacity=.67+.33*power;hot.scale.setScalar(1.78+1.57*power);
+   core.material.opacity=.67+.33*power;hot.scale.setScalar(1.78+1.57*power);if(plane.userData.model===1){hot.scale.y*=.46;core.scale.y=.62}
    hot.material.opacity=.32+power*.32;
    aura.position.z=jet.scale.z*.53;aura.material.opacity=.06+.16*power;
   }

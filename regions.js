@@ -22,10 +22,21 @@ export function region(scene,gpu,low,uniforms,map){
  const blades=rotors.map(m=>{const copy=m.clone();proxy.add(copy);return copy});
  const target=gpu?new T.WebGLRenderTarget(low?280:480,low?158:270):null;
  if(gpu)uniforms.harbor={value:target.texture};
+ // Index static obstacles in local coordinates so wrapping needs no rebuild.
+ const grid=new Map(),cell=x=>Math.floor(x/256),empty=[];
+ for(const shape of shapes){
+  const [x,z,w,d]=shape;
+  for(let i=cell(x-w);i<=cell(x+w);i++)for(let j=cell(z-d);j<=cell(z+d);j++){
+   const key=i*512+j;
+   if(!grid.has(key))grid.set(key,[]);
+   grid.get(key).push(shape);
+  }
+ }
  function elevation(p,collision){
   const x=p.x-archipelago.position.x,z=p.z-archipelago.position.z;
   let h=0;
-  for(const [a,b,w,d,y] of shapes)if(Math.abs(x-a)<w&&Math.abs(z-b)<d)h=Math.max(h,y);
+  const nearby=grid.get(cell(x)*512+cell(z))||empty;
+  for(const [a,b,w,d,y] of nearby)if(Math.abs(x-a)<w&&Math.abs(z-b)<d)h=Math.max(h,y);
   if(collision)for(const m of rotors){
    const dx=x-m.position.x,dz=z-m.position.z,dy=p.y-m.position.y;
    if(Math.abs(dx)>130||Math.abs(dz)>35||Math.abs(dy)>130)continue;
@@ -52,7 +63,7 @@ export function region(scene,gpu,low,uniforms,map){
     blades[i].rotation.z=m.rotation.z;
    });
   },
-  height:p=>elevation(p,false),strike:p=>p.y<elevation(p,true)+3&&elevation(p,true)>0,
+  height:p=>elevation(p,false),strike(p){const h=elevation(p,true);return h>0&&p.y<h+3},
   reflect(renderer,camera){
    proxy.position.copy(archipelago.position);
    renderer.setRenderTarget(target);renderer.render(mirror,camera);renderer.setRenderTarget(null);

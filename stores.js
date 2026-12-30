@@ -22,13 +22,13 @@ function missile(){
 export function mount(jet){
  const model=jet.userData.model,scale=new V(...jet.userData.scale);
  const rack=model===1?[[.45,-.96,.36],[.8,-.98,.56],[1.51,-.98,-.18]]:
-  model===0?[[5.93,-.51,1.92],[4.64,-.61,1.63],[3.47,-.68,1.21]]:
-            [[5.74,-.51,2.83],[4.46,-.59,2.23],[3.32,-.71,1.5]];
+  model===0?[[7.26,.015,1.98],[4.64,-.61,1.63],[3.47,-.68,1.21]]:
+            [[7.04,.012,3.41],[4.46,-.59,2.23],[3.32,-.71,1.5]];
  const anchors=[];
  for(const [x,y,z] of rack)for(const side of [-1,1]){
   const node=model===1?new T.Group():missile();
   node.position.set(side*x,y,z).multiply(scale);
-  if(model!==1){
+  if(model!==1&&y<0){
    const b=batch(true);
    b.block(node.position.x,node.position.y,node.position.z,.105,-node.position.y,1.3,0x596775);
    jet.add(b.bake(new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide})));

@@ -6,18 +6,28 @@ export const types=[
  {name:'F-22 Raptor',short:'F-22',length:18.9,span:13.6,height:5.1},
  {name:'Rafale M',short:'Rafale M',length:15.3,span:10.9,height:5.3}
 ];
-export const spans=[7.26,7.75,7.04],tips=[3.16,3.11,4.14];
-export const nacelle=[1.13,1.29,1.02],tail=[6.35,6.99,6.08];
-const accents=[0xf0a843,0x4bc5ca,0xeb6853];
-const paint=[0x8997aa,0x4f5e70,0x9ca3af];
+export const spans=[7.26,7.75,7.04],tips=[2.74,2.54,3.98];
+export const nacelle=[.879,1.17,.854],tail=[6.91,6.17,6.48];
+const ports=[[.32,.34,-6.71],[1.75,.38,-3.81],[1.37,-.38,-3.87]];
+const accents=[0x34445a,0x91969b,0x6b7782];
+const paint=[0x94a6bf,0x626b74,0xa7adb2];
 const cache=new Map();
-
-// Airfoil stations run across the half span. Each station has a leading and
-// trailing edge, half thickness and dihedral. The three jets have distinct plans.
+// Independent airfoil stations. X, leading and trailing Z, maximum half thickness.
 const sections=[
- [[.05,-6.7,5.5,.56],[.68,-6.14,5.34,.49],[1.15,-5.29,5.02,.43],[1.68,-3.7,4.7,.37],[2.2,-2.11,4.01,.32],[2.72,-1.35,3.97,.25],[3.28,-.97,3.89,.191],[4.86,-.02,3.62,.15],[6.49,.96,3.31,.105],[7.3,1.46,3.2,.061]],
- [[.04,-7,6.31,.64],[.91,-6,5.98,.54],[1.65,-4.78,5.21,.52],[2.21,-3.57,5.31,.4],[2.68,-3.09,5.58,.29],[4.32,-1.37,4.77,.18],[5.66,.04,4.12,.136],[7.81,2.33,3.14,.063]],
- [[.05,-6.45,5.04,.61],[.83,-5.58,4.85,.54],[1.49,-4.38,4.79,.49],[2.01,-3.81,4.65,.45],[2.69,-2.95,4.53,.31],[3.52,-1.89,4.44,.226],[5.6,.83,4.27,.138],[7.09,2.84,4.16,.074]]
+ [[.02,-6,5,.45],[.72,-5.57,4.74,.36],[1.16,-4.98,4.32,.32],[1.64,-4.21,3.8,.25],[1.95,-3.14,3.64,.21],[2.15,-1.52,3.36,.18],[2.82,-1.07,3.31,.16],[4.83,.13,3.13,.12],[5.23,.35,2.97,.105],[7.26,1.53,2.8,.062]],
+ [[.03,-6.72,5.36,.69],[.93,-5.87,5.2,.71],[1.68,-5.05,4.89,.65],[2.67,-4.16,4.64,.55],[2.72,-3.29,4.58,.44],[3.51,-2.46,4.23,.31],[5.45,-.42,3.49,.21],[7.34,1.56,2.74,.12],[7.75,2.02,2.57,.07]],
+ [[.04,-5.06,4.92,.61],[.82,-4.74,4.78,.46],[1.48,-4.04,4.7,.31],[1.98,-3.19,4.64,.245],[2.68,-2.31,4.56,.219],[3.56,-1.22,4.45,.178],[5.62,1.35,4.18,.11],[7.04,3.12,4.01,.065]]
+];
+// Z, centre height, half width and half height of each fuselage frame.
+const bodies=[
+ [[-10.48,-.18,.01,.01],[-9.67,-.127,.245,.21],[-8.44,-.08,.484,.426],[-7.27,-.016,.603,.56],[-6.55,.016,.659,.648],[-5.51,.072,.693,.71],[-4.72,.098,.725,.76],[-3.1,.107,.84,.787],[-1.19,.1,1.13,.804],[.76,.089,1.23,.744],[2.25,.051,1.16,.61],[4.54,.046,.72,.461],[6.18,.024,.35,.239],[6.43,0,.048,.038]],
+ [[-11.1,-.153,.015,.013],[-10.47,-.092,.49,.163],[-9.41,-.013,.889,.354],[-8.83,.009,.981,.437],[-7.06,.075,1.117,.62],[-6.12,.096,1.167,.708],[-5,.125,1.35,.827],[-4.11,.162,1.733,.916],[-3.07,.162,2.153,.989],[-1.03,.142,2.534,1.027],[1.28,.106,2.593,.913],[3.75,.058,2.443,.782],[4.95,.035,2.22,.64],[5.57,.015,1.898,.424]],
+ [[-9.46,-.28,.009,.009],[-8.8,-.201,.255,.212],[-7.36,-.084,.601,.468],[-6.52,.029,.733,.615],[-5.24,.113,.812,.723],[-4.42,.144,.902,.75],[-3.62,.134,1.062,.811],[-2.12,.126,1.425,.868],[.33,.104,1.628,.88],[2.7,.067,1.453,.754],[4.7,.039,1.06,.562],[5.81,.03,.44,.393],[6.14,.039,.133,.155]]
+];
+const canopies=[
+ [[-6.91,.605,.03,.01],[-6.36,.676,.383,.347],[-5.75,.712,.475,.592],[-5.12,.74,.506,.698],[-4.46,.775,.501,.689],[-3.91,.792,.488,.66],[-3.26,.828,.49,.689],[-2.62,.85,.46,.64],[-2.06,.875,.404,.517],[-1.61,.886,.289,.287],[-1.28,.894,.075,.042]],
+ [[-7.83,.595,.02,.01],[-7.19,.682,.321,.292],[-6.62,.753,.448,.602],[-6.04,.794,.538,.76],[-5.53,.823,.562,.797],[-4.93,.924,.511,.635],[-4.27,1,.373,.37],[-3.61,1.098,.129,.057]],
+ [[-6.76,.578,.046,.019],[-6.19,.685,.347,.325],[-5.52,.75,.502,.681],[-4.83,.813,.523,.784],[-4.27,.87,.468,.73],[-3.78,.913,.45,.58],[-3.16,.981,.322,.331],[-2.51,1,.1,.086]]
 ];
 function outline(model,x){
  const rows=sections[model];let i=1;
@@ -125,14 +135,42 @@ function builder(model,hostile){
   })),col,tag,true);
  }
  const ext=tail[model],nx=nacelle[model],span=spans[model];
- const nose=-[9.86,10.5,9.31][model];
- lathe(0,[[nose,.052,.009,.014],[nose+.44,.064,.133,.108],[-7.47,.099,.51,.393],[-6.39,.127,.79,.521],[-5.33,.153,.949,.611],[-4.13,.156,1.14,.705],[-2.65,.151,1.44,.767],[-1.68,.15,1.57,.776],[.03,.138,1.74,.726],[1.75,.11,1.59,.646],[3.17,.081,1.12,.553],[4.74,.062,.742,.418],[5.27,.055,.358,.245],[ext-.39,.03,.024,.045]],skin);
- lathe(0,[[nose-.025,.052,.004,.009],[nose+.436,.064,.137,.115],[-7.47,.099,.517,.397]],0x384253,1);
- let glass=[[-6.03,.652,.045,.035],[-5.81,.69,.221,.212],[-5.38,.74,.398,.429],[-4.85,.81,.519,.586],[-4.15,.85,.584,.69],[-3.35,.87,.59,.68],[-2.65,.885,.551,.576],[-2.04,.887,.468,.41],[-1.43,.89,.344,.209],[-.74,.857,.092,.015]];
- if(model!==0)glass=glass.map(([z,y,w,h])=>[-6.03+(z+6.03)*.78,y,w*.94,h*.95]);
- lathe(0,glass,0x172532,2,36);
- lathe(0,glass.map(([z,y,w,h])=>[z,y-.075,w*1.102,h*.68]),0x1a2130,1);
- lathe(0,[[-2.39,.83,.465,.35],[-1.7,.83,.5,.4],[-.59,.78,.424,.313],[1.59,.649,.298,.261],[3.47,.499,.155,.147],[4.41,.427,.025,.034]],skin);
+ const stealth=model===1,delta=model===2;
+ const hull=bodies[model],glass=canopies[model];
+ const half=(v,e)=>Math.sign(v)*Math.pow(Math.abs(v),e);
+ function frame([z,y,w,h],factor=1){
+  // A broad chine and faceted upper deck replace the round cross section on the Raptor.
+  if(stealth)return [[0,1],[.48,.895],[.91,.31],[1,.065],[1,-.035],[.77,-.8],[.48,-1],[-.48,-1],[-.77,-.8],[-1,-.035],[-1,.065],[-.91,.31],[-.48,.895]].map(([a,b])=>[a*w*factor,y+b*h*factor,z]);
+  return Array.from({length:32},(_,j)=>{let a=j*Math.PI/16;return [w*half(Math.sin(a),delta?.91:.99)*factor,y+h*Math.cos(a)*factor,z]});
+ }
+ grid(hull.slice(0,3).map(a=>frame(a)),[0x596577,0x969a9e,0x8d9298][model],1,true);
+ grid(hull.slice(2).map(a=>frame(a)),skin,0,true);
+ const noseBand=hull[2];
+ grid([frame(noseBand,1.003),frame([noseBand[0]+.028,...noseBand.slice(1)],1.009)],0x414a55,1,true);
+ const arch=([z,y,w,h],a,r=1)=>[w*Math.sin(a)*r,y+h*Math.cos(a)*r,z];
+ const windowRows=glass.map(row=>Array.from({length:25},(_,i)=>arch(row,(i-12)*Math.PI/24)));
+ // Save the clear bubble separately so that the seat, pilot and coaming are visible.
+ const cover=new T.BufferGeometry(),verts=[];
+ for(let i=1;i<windowRows.length;i++)for(let k=0;k<24;k++){
+  const a=windowRows[i-1],b=windowRows[i];
+  verts.push(...a[k],...b[k],...b[k+1],...a[k],...b[k+1],...a[k+1]);
+ }
+ cover.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+ cover.computeVertexNormals();
+ for(const [z,y,w,h] of glass.slice(1,-1)){
+  lathe(0,[[z-.22,y+.027,w*.92,.046],[z+.22,y+.039,w*.93,.05]],0x19242c,1,10);
+ }
+ for(const z of model===0?[-5.06,-3.18]:stealth?[-5.74]:[-4.73]){
+  const y=model===0?(z<-4?1.11:1.195):1.23;
+  lathe(0,[[z+.06,y-.047,.242,.22],[z+.27,y-.019,.205,.262],[z+.39,y-.083,.175,.2]],0x20252a,1,12);
+  lathe(0,[[z-.265,y,.081,.07],[z-.17,y,.174,.168],[z,y,.185,.211],[z+.135,y,.13,.145]],0xb0b6ae,1,16);
+  lathe(0,[[z-.279,y+.032,.071,.05],[z-.186,y+.04,.179,.076],[z-.114,y+.066,.185,.034]],0x0a1b25,1,16);
+ }
+ for(const i of model===0?[2,5,8]:stealth?[6]:[2,6]){
+  const row=glass[i];
+  for(let j=-12;j<12;j++)pipe(arch(row,j*Math.PI/24),arch(row,(j+1)*Math.PI/24),.028,stealth?0x867352:0x465160);
+ }
+ if(!stealth)lathe(0,delta?[[-3.32,.923,.325,.313],[-1.57,.952,.496,.345],[.73,.879,.433,.238],[3.63,.632,.303,.139],[5.48,.501,.217,.153]]:[[-1.94,.894,.385,.391],[-.54,.889,.515,.307],[1.24,.723,.468,.216],[3.83,.531,.334,.155],[5.23,.369,.187,.084]],skin);
  for(const side of [-1,1]){
   const pt=(x,y,z)=>[side*x,y,z];
   const at=(x,v,lower=false)=>{
@@ -144,10 +182,10 @@ function builder(model,hostile){
   const stations=sections[model].map(a=>a[0]),steps=[0,.006,.025,.062,.12,.23,.36,.5,.64,.76,.86,.935,.98,1];
   for(const under of [true,false])grid(stations.map(x=>steps.map(v=>at(x,v,under))),skin);
   grid(steps.map(k=>[at(span+.03,k),at(span+.03,k,true)]),dark,1);
-  for(const [v,offset,col] of [[.036,.008,alloy],[.006,.002,dark]]){
+  for(const [v,offset,col] of stealth?[[.062,.002,0xa5a9a8]]:[[.032,.008,alloy],[.006,.002,dark]]){
    grid(stations.map(x=>[at(x,offset),at(x,v)].map(([X,y,z])=>[X,y+.006,z])),col,1);
   }
-  for(const [d,w,col] of [[0,.131,trim],[.189,.044,trim],[.288,.03,dark]]){
+  for(const [d,w,col] of (stealth?[[0,.3,0x9da1a3]]:[[0,.074,alloy]])){
    grid(steps.map(k=>[at(span-d,k),at(span-d-w,k)].map(([X,y,z])=>[X,y+.016,z])),col,1);
   }
   for(let j=0;j<3;j++){
@@ -157,13 +195,28 @@ function builder(model,hostile){
    pipe(seam(a,.17),seam(a,.89),.016,dark);
    for(let i=0;i<3;i++)pipe(seam(a+.071+i*.063,.73),seam(a+.071+i*.063,.55),.013,alloy);
   }
+  // Fuselage shoulder, paired engine fairings and air ducts.
   const x=side*nx;
-  lathe(x,[[-3.87,-.06,.27,.23],[-3.15,-.08,.717,.46],[-2.11,-.066,.873,.612],[-1.04,.008,.938,.729],[.36,.06,.957,.826],[1.46,.075,.947,.864],[2.49,.067,.927,.867],[3.37,.043,.885,.846],[ext-1.83,.026,.855,.793],[ext-1.37,.01,.819,.763]],skin);
-  // Recessed inlet, angled ramp and metallic lip.
-  const lip=[pt(.96,.205,-4.05),pt(2.31,.24,-3.63),pt(1.93,-.591,-3.38),pt(1.13,-.548,-3.81)];
-  const back=lip.map(([a,b,c])=>[a,b,c+1.41]);
-  grid([lip,back],0x2c3544,1,true);quad(...lip,0x090d14,1);
-  for(let j=0;j<4;j++)pipe(lip[j],lip[(j+1)%4],.047,alloy);
+  if(!stealth)lathe(x,delta?[[-4.27,-.205,.54,.42],[-3.2,-.11,.898,.684],[-1.67,-.064,.971,.737],[1.7,-.037,.965,.768],[3.72,.021,.903,.774],[ext-1.33,.015,.834,.751]]:
+   [[-3.94,-.195,.53,.427],[-2.46,-.096,.862,.715],[-.02,-.058,.931,.789],[2.97,.017,.872,.795],[4.69,.018,.843,.761],[ext-1.3,.015,.812,.738]],skin);
+  const lip=delta?Array.from({length:17},(_,j)=>{
+   const a=Math.PI*j/16;return pt(.83+1.07*Math.sin(a),-.172+.664*Math.cos(a),-4.94+.689*Math.sin(a));
+  }):stealth?[pt(1.14,.42,-5.01),pt(2.67,.212,-4.16),pt(2.18,-.71,-3.64),pt(1.124,-.737,-4.37)]:
+    [pt(.71,.143,-4.26),pt(1.96,.115,-3.95),pt(1.62,-.729,-3.64),pt(.826,-.718,-4.03)];
+  grid([lip,lip.map(([a,b,z])=>[a,b,z+1.31])],skin,1,true);
+  const inner=lip.map(([a,b,z])=>[a*.9+.14*side,b*.82-.023,z+.14]);
+  grid([lip,inner],0x485461,1,true);
+  for(let j=0;j<lip.length;j++){
+   const k=(j+1)%lip.length;
+   pipe(lip[j],lip[k],.034,alloy);
+   quad(inner[j],inner[k],pt(1.34,-.18,-3.74),pt(1.34,-.18,-3.74),0x080f18);
+  }
+  if(stealth){
+   // Raised engine shoulders merge into the wide, flat dorsal surface.
+   const deck=[[1.37,.92,4.85],[1.02,.74,5.65],[.95,.39,6.13]];
+   grid(deck.map(([w,h,z])=>[pt(nx-w,.13,z),pt(nx-w*.61,h,z),pt(nx+w*.61,h,z),pt(nx+w,.13,z)]),skin);
+   quad(pt(1.09,.36,-5.11),pt(2.69,.16,-4.17),pt(2.69,.24,-3.31),pt(1.09,.64,-3.5),0x92999c);
+  }
   if(model===1){
    // F-22 rectangular exhausts, feathered actuator covers and recessed throat.
    const rect=(z,w,h)=>[pt(nx-w,h,z),pt(nx+w,h,z),pt(nx+w,-h,z),pt(nx-w,-h,z)];
@@ -188,20 +241,39 @@ function builder(model,hostile){
    if(!hostile)pipe(radial(a,.733,.803),radial(a,.194,.72),.011,0xaaa19c,3,4);
   }
   }
-  // Twin canted tails or a single dorsal fin on the canard delta.
-  if(model!==2||side===1){
-  const lean=[.39,.56,0][model],height=[3.05,2.78,3.95][model];
-  const fin=(u,v,bias=0)=>pt((model===2?0:nx+(model===1?.37:.09))+u*height*lean+bias,.508+height*u,ext-4.92+u*2.61+(3.63-u*2.47)*v);
-  for(const face of [-1,1]){
-   const section=(u,v,pad=0)=>fin(u,v,face*((.097-.068*u)*Math.sin(Math.PI*v)**.54+pad));
-   grid([0,.08,.29,.74,.96,1].map(u=>[0,.034,.12,.38,.71,.925,1].map(v=>section(u,v))),0x293643,1);
-   for(const [a,b,col] of [[.81,.879,trim],[.77,.792,alloy],[.954,1,0x0d1624]])grid([a,b].map(u=>[0,.2,.43,.7,1].map(v=>section(u,v,.008))),col,1);
-   const logo=(u,v)=>section(u,v,.014);
-   quad(logo(.605,.245),logo(.605,.35),logo(.384,.532),logo(.32,.51),0xb3b9ba);
-   quad(logo(.32,.51),logo(.384,.532),logo(.605,.642),logo(.605,.745),0xb3b9ba);
-   pipe(logo(.065,.773),logo(.756,.796),.016,0x0d1420);
-  }
-  pipe(fin(.04,0),fin(1,0),.028,alloy);
+  // Each fin is lofted from its own root, rudder hinge and cap stations.
+  if(!delta||side===1){
+   const rows=delta?[[0,.58,.28,5.88],[0,1.11,1.04,5.92],[0,3.94,3.62,5.69],[0,4.42,3.98,5.56],[0,4.53,4.16,5.41]]:
+    stealth?[[1.85,.51,.42,5.07],[2.13,1.07,1.02,5.24],[3.47,3.44,3.69,4.89],[3.56,3.64,3.92,4.83]]:
+    [[1.28,.341,1.04,5.65],[1.53,.986,1.89,5.84],[2.52,3.8,3.34,5.84],[2.54,3.89,3.4,5.51]];
+   const fin=(u,v,f=1,offset=0)=>{
+    let j=Math.min(Math.floor(u*(rows.length-1)),rows.length-2);
+    const [a,b,c,d]=rows[j].map((x,i)=>x+(rows[j+1][i]-x)*(u*(rows.length-1)-j));
+    return pt(a+f*((.118-.092*u)*Math.sin(Math.PI*v)**.56+offset),b,c+(d-c)*v);
+   };
+   for(const f of [-1,1]){
+    const skinFin=stealth?0x555e6a:skin;
+    const e=(u,v)=>fin(u,v,f,.011);
+    const us=rows.map((_,j)=>j/(rows.length-1));
+    grid(us.map(u=>[0,.09,.26,.5,.75,.9,1].map(v=>fin(u,v,f))),skinFin,1);
+    grid([.925,1].map(u=>[0,.19,.41,.74,1].map(v=>e(u,v))),trim,1);
+    for(let i=1;i<us.length;i++)pipe(e(us[i-1],.723),e(us[i],.723),.012,0x394755);
+    pipe(e(.312,.73),e(.312,.983),.014,dark);
+    if(!hostile){
+     // Fine tail codes.
+     const bars=stealth?['ABCEFG','EFG']:delta?['EF','BC']:['ABDEG','ACDFG'];
+     const lines=[[0,0,1,0],[1,0,1,.5],[1,.5,1,1],[0,1,1,1],[0,.5,0,1],[0,0,0,.5],[0,.5,1,.5]];
+     bars.forEach((bar,j)=>{for(const c of bar){
+      const [a,b,x,y]=lines[c.charCodeAt(0)-65];
+      const mark=(r,t)=>fin(.567-.096*t,.239+j*.211+r*.143,f,.025);
+      pipe(mark(a,b),mark(x,y),.024,stealth?0xb1b6b6:0x414e5c);
+     }});
+    }
+   }
+   if(delta){
+    lathe(0,[[4.17,3.947,.073,.078],[4.43,3.947,.126,.111],[5.86,3.947,.101,.107],[5.97,3.947,.024,.047]],0x707881,1);
+    lathe(0,[[3.36,.86,.089,.084],[4.06,.853,.268,.218],[5.91,.8,.238,.225],[6.26,.83,.131,.088]],0x67777f,1);
+   }
   }
   if(model===2){
    // Swept canards forward of the intakes.
@@ -213,34 +285,55 @@ function builder(model,hostile){
     pipe(pt(1.12,.9,-6.79),pt(1.12,.92,-7.52),.064,dark);
    }
   }else{
-   const foil=(u,v,y)=>pt(nx+.42+u*(model===1?3.37:2.82),.01-.156*u+y,ext-3.18+u*2.486+(4.2-u*2.96)*v);
-   for(const sign of [-1,1])grid([0,.4,1].map(u=>[0,.06,.36,.76,1].map(v=>foil(u,v,sign*(.014+.086*Math.sin(v*3.14))))),skin);
-   pipe(foil(.91,0,.073),foil(.91,1,.073),.048,trim);
+   const tailRows=stealth?[[1.72,3.7,8.31],[2.62,3.99,8.32],[5.54,6.87,7.95],[5.8,7.18,7.6]]:
+    [[1.37,3.74,7.94],[1.89,3.9,7.94],[4.22,5.61,7.11],[4.68,6,6.79]];
+   for(const face of [-1,1]){
+    const surface=(r,v)=>{const [a,b,c]=r;return pt(a,-.035-(stealth?.01:.117)*(a-1.4)+face*(.022+.079*Math.sin(v*3.14)),b+v*(c-b))};
+    grid(tailRows.map(r=>[0,.08,.33,.72,.92,1].map(v=>surface(r,v))),skin);
+    grid(tailRows.map(r=>[0,.046].map(v=>{const q=surface(r,v);q[1]+=.006*face;return q})),stealth?0xa4a9aa:alloy,1);
+   }
   }
   if(model!==1){
    const z=tips[model]-.78;
    pipe(pt(span,0,z-1.12),pt(span,0,z+1.19),.083,dark,1,10);
   }
-  // Flush gun fairings are rooted in the wing. The tip and flash share one reference.
-  lathe(side*3.07,[[-2.33,.123,.066,.075],[-1.74,.139,.192,.173],[-.68,.16,.162,.163],[.67,.158,.02,.021]],skin);
-  pipe(pt(3.07,.13,-2.64),pt(3.07,.13,-2.11),.079,0x272834,1,12);
-  pipe(pt(3.07,.13,-2.64),pt(3.07,.13,-2.57),.09,0x85858a,1,12);
+  // Recessed ports leave the leading edge unobstructed.
+  const [gx,gy,gz]=ports[model];
+  pipe(pt(gx,gy,gz),pt(gx,gy,gz+.465),.064,dark,1,10);
   if(!hostile){
    for(let j=1;j<glass.length;j++){
-    const rail=([z,y,w,h])=>pt(w*1.01,y+.042,z);
-    pipe(rail(glass[j-1]),rail(glass[j]),.037,dark);
+    const rail=([z,y,w])=>pt(w,y+.006,z);
+    pipe(rail(glass[j-1]),rail(glass[j]),.036,stealth?0x8e8983:0x41505d);
    }
-   for(const i of model===0?[4,7]:[7]){
-    const [z,y,w,h]=glass[i];
-    const hoop=a=>pt(Math.sin(a)*w*1.006,y+h*Math.cos(a)*1.006,z);
-    for(let j=0;j<12;j++)pipe(hoop(j*.131),hoop((j+1)*.131),.018,0x2d3037);
+   if(!stealth){
+    const badge=delta?[5.46,3.02]:[4.34,1.37];
+    const [cx,cz]=badge;
+    const decal=(a,r,up)=>{
+     const px=cx+r*Math.sin(a),pz=cz+r*Math.cos(a);
+     const [,lo,hi]=outline(model,px),p=at(px,(pz-lo)/(hi-lo));
+     p[1]+=.024+up;return p;
+    };
+    for(const [r,col,h] of (delta?[[.403,0xbb3337,.0],[.284,0xf2eee4,.004],[.149,0x214780,.007]]:[[.336,0x37495a,0],[.248,0xc4ccd5,.005],[.165,0x475869,.01]]))
+     grid([.001,r].map(t=>Array.from({length:26},(_,j)=>decal(j*Math.PI/13,t,h))),col,1,true);
+    if(delta){
+     // Slender underwing ferry tanks.
+     lathe(side*2.72,[[-2.04,-.76,.02,.02],[-1.36,-.76,.319,.29],[-.45,-.76,.422,.41],[2.13,-.76,.439,.418],[3.42,-.76,.357,.339],[4.72,-.76,.059,.058]],0x828e99,1,18);
+     pipe(pt(2.72,-.13,.63),pt(2.72,-.54,.63),.17,dark);
+    }else{
+     pipe(pt(5.2,.083,.382),pt(5.2,.081,3.01),.017,0x455562);
+     for(let j=0;j<5;j++)pipe(pt(5.13,.108,.68+j*.416),pt(5.27,.108,.68+j*.416),.024,alloy);
+    }
+   }else{
+    // Low-visibility bars and star.
+    const ink=(x,z)=>{const [,a,b]=outline(model,x);let p=at(x,(z-a)/(b-a));p[1]+=.035;return p};
+    const disc=(a,r)=>ink(5.62+Math.sin(a)*r,2.24+Math.cos(a)*r);
+    grid([.001,.369].map(r=>Array.from({length:24},(_,i)=>disc(i*Math.PI/12,r))),0x3e4c59,1,true);
+    for(let i=0;i<10;i++){
+     const r=i=>disc(Math.PI+i*Math.PI/5,i%2?.123:.309);
+     quad(disc(0,.01),r(i),r(i+1),disc(0,.01),0xb9c1c1);
+    }
+    for(const d of [-1,1])pipe(ink(5.62+d*.32,2.24),ink(5.62+d*.78,2.24),.066,0x96a3a9);
    }
-   for(let j=0;j<8;j++){
-    const z=2.09+j*.141;
-    pipe(pt(.47,.589-.019*j,z),pt(.84,.592-.019*j,z+.071),.044,0x141c28);
-   }
-   pipe(pt(.136,.904,-.06),pt(.136,1.228,.161),.034,0x48515a);
-   pipe(pt(.136,1.228,.161),pt(.136,.88,.191),.026,0x3b4454);
   }
  }
  const g=new T.BufferGeometry();
@@ -253,20 +346,22 @@ function builder(model,hostile){
  g.computeBoundingBox();
  const {span:width,height,length}=types[model];
  const scale=new V(width,height,length).divide(g.boundingBox.getSize(new V()));
+ cover.scale(...scale.toArray());g.cover=cover;
  g.scale(...scale.toArray());g.userData.scale=scale.toArray();
  g.computeVertexNormals();return g;
 }
 export function buildJet(hostile,model,finish,flare){
  const key=hostile?'foe'+model:model;
- if(!cache.has(key))cache.set(key,{geometry:builder(model,hostile),material:finish(etching(model))});
+ if(!cache.has(key))cache.set(key,{geometry:builder(model,hostile),material:finish(etching(model),model),glass:new T.MeshPhongMaterial({color:[0x203748,0xc98b26,0x425b70][model],transparent:true,opacity:model===1?.58:.43,depthWrite:false,side:T.DoubleSide,shininess:110,specular:0xffeedc})});
  const {geometry,material}=cache.get(key),group=new T.Group(),body=new T.Mesh(geometry,material);
  group.userData.model=model;group.add(body);
+ const canopy=new T.Mesh(geometry.cover,cache.get(key).glass);canopy.renderOrder=1;group.add(canopy);
  const scale=new V(...geometry.userData.scale);
  group.userData.scale=scale.toArray();
  group.userData.tip=new V(spans[model],.055,tips[model]).multiply(scale).toArray();
  body.castShadow=true;body.receiveShadow=true;
  for(const s of [-1,1]){
-  const port=new T.Group();port.name='port'+s;port.position.set(3.07*s,.13,-2.64).multiply(scale);group.add(port);
+  const port=new T.Group();port.name='port'+s;port.position.set(...ports[model]).multiply(new V(s,1,1)).multiply(scale);group.add(port);
   if(!hostile){
    const lamp=flare(s>0?0x38ffbc:0xff3944,.52);
    lamp.position.set(s*(spans[model]-.035),.096,tips[model]-.18).multiply(scale);group.add(lamp);

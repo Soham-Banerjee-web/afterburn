@@ -3,7 +3,8 @@ import * as T from './three.lib.js';
 // Facade trim, floor lighting and emissive billboards share one batch per district.
 const vertex=`
 attribute vec3 tint,detail;
-varying vec3 pos,world,norm,base,info;
+varying vec3 pos,world,norm,base;
+flat out vec3 info;
 varying vec2 st;
 void main(){
  pos=position;
@@ -15,12 +16,90 @@ const fragment=`
 uniform sampler2D ads;
 uniform float time,dusk;
 uniform vec3 sun;
-varying vec3 pos,world,norm,base,info;
+varying vec3 pos,world,norm,base;
+flat in vec3 info;
 varying vec2 st;
 float hash(vec2 p){
  vec3 v=fract(p.xyx*vec3(.1031,.11369,.13787));
  v+=dot(v,v.yzx+19.19);
  return fract((v.x+v.y)*v.z);
+}
+// Ray from the window through a local room. Only the closest opaque surface
+// contributes. The exterior pane is composited over it using Fresnel reflection.
+void furnishing(vec3 o,vec3 invRay,vec3 mid,vec3 size,vec3 albedo,inout vec4 hit){
+ vec3 t=(mid-o)*invRay,span=size*abs(invRay);
+ vec3 nearT=t-span,farT=t+span;
+ float entry=max(nearT.x,max(nearT.y,nearT.z));
+ if(entry>0.&&entry<hit.w&&entry<min(farT.x,min(farT.y,farT.z))){
+  vec3 face=step(vec3(entry),nearT);
+  hit=vec4(albedo*dot(face,vec3(.76,1.15,.92)),entry);
+ }
+}
+vec3 room(vec3 eye,vec3 outward,vec2 uv,float seed,float roomID,float duskLevel){
+ vec3 across=normalize(vec3(-outward.z,0.,outward.x));
+ vec3 ray=vec3(dot(-eye,across),-eye.y,max(.025,dot(eye,outward)));
+ vec3 invRay=1./(ray+mix(vec3(-.00001),vec3(.00001),step(vec3(0.),ray)));
+ vec3 extent=vec3(8.88,4.23,6.4);
+ vec3 origin=vec3(uv,0.)*extent;
+ vec3 wall=(step(vec3(0.),ray)*extent-origin)*invRay;
+ float d=min(wall.x,min(wall.y,wall.z));
+ vec3 p=origin+ray*d;
+ float led=step(.34-.15*duskLevel,roomID);
+ vec3 light=mix(vec3(1.,.645,.363),vec3(.65,.85,1.),step(.59,seed));
+ vec3 wood=vec3(.55,.33,.19),ink=vec3(.06,.071,.1);
+ vec3 surface=vec3(.45,.47,.49);
+ if(wall.y<=d){
+  if(ray.y>0.){
+   vec2 tile=fract(p.xz/vec2(2.22,2.13));
+   float grid=step(.023,min(tile.x,tile.y));
+   float strip=step(abs(tile.x-.5),.31)*step(abs(tile.y-.5),.065);
+   surface=vec3(.54+.17*grid+strip*(.25+led*1.88));
+  }else{
+   float rug=step(abs(p.x-4.4),2.97)*step(abs(p.z-3.3),1.76);
+   surface=mix(wood*(.64+.11*fract(p.x*3.2)),vec3(.135,.22,.292),rug);
+  }
+ }else if(wall.z<=d){
+  surface=vec3(.56,.55,.52);
+  if(p.x<1.65||p.x>7.26){
+   float shelf=step(.84,fract(p.y*1.61));
+   surface=wood*(.38+.56*shelf+.33*hash(floor(p.xy*vec2(8.,1.61))));
+  }
+  if(abs(p.x-4.44)<1.66&&abs(p.y-2.28)<.97){
+   surface=ink;
+   if(abs(p.x-4.44)<1.54&&abs(p.y-2.28)<.85)
+    surface=mix(vec3(.047,.22,.32),vec3(1.,.53,.22),smoothstep(2.,2.09,p.y+.39*sin(p.x*2.+roomID*10.)));
+  }
+ }else{
+  surface=mix(wood,vec3(.51,.54,.58),step(.37,seed));
+  surface*=.81+.19*smoothstep(.03,.07,fract(p.z*.7));
+ }
+ surface*=.6+.4*smoothstep(0.,.78,min(p.y+abs(ray.y)*.86,4.25-p.y+abs(ray.y)*.6));
+ vec4 nearest=vec4(surface,d);
+ if(seed>.46){
+  // Long shared desk, pedestal, paired screens and chair backs.
+  furnishing(origin,invRay,vec3(4.5,1.04,2.82),vec3(3.25,.073,.71),wood,nearest);
+  furnishing(origin,invRay,vec3(4.5,.54,2.82),vec3(.43,.54,.65),ink,nearest);
+  for(int i=0;i<2;i++){
+   float x=2.73+float(i)*3.48;
+   furnishing(origin,invRay,vec3(x,1.61,2.42),vec3(.76,.46,.085),ink,nearest);
+   furnishing(origin,invRay,vec3(x,1.64,2.326),vec3(.69,.373,.019),vec3(.18,.62,1.3),nearest);
+   furnishing(origin,invRay,vec3(x,1.02,3.87),vec3(.479,.73,.21),vec3(.125,.15,.18),nearest);
+  }
+ }else{
+  // Low seating, cushions, coffee table, lamp and a tall planter.
+  vec3 textile=mix(vec3(.24,.45,.55),vec3(.81,.44,.21),step(.22,seed));
+  furnishing(origin,invRay,vec3(4.86,.43,4.94),vec3(2.74,.36,.84),textile,nearest);
+  furnishing(origin,invRay,vec3(4.86,1.13,5.51),vec3(2.74,.61,.29),textile,nearest);
+  furnishing(origin,invRay,vec3(3.28,1.08,5.),vec3(.38,.36,.24),vec3(.86,.72,.53),nearest);
+  furnishing(origin,invRay,vec3(4.82,.57,2.66),vec3(1.74,.086,.58),wood,nearest);
+  furnishing(origin,invRay,vec3(4.82,.26,2.66),vec3(.51,.26,.32),ink,nearest);
+  furnishing(origin,invRay,vec3(7.98,1.1,3.8),vec3(.038,1.1,.038),ink,nearest);
+  furnishing(origin,invRay,vec3(7.98,2.36,3.8),vec3(.43,.33,.42),vec3(1.9,1.46,.92),nearest);
+  furnishing(origin,invRay,vec3(.93,.47,1.34),vec3(.32,.47,.32),wood,nearest);
+  furnishing(origin,invRay,vec3(.93,1.37,1.34),vec3(.48,.54,.44),vec3(.079,.33,.17),nearest);
+ }
+ vec3 lighting=mix(vec3(.29,.38,.49),light*(1.26+.47*roomID),led);
+ return nearest.rgb*lighting*(.93-.024*nearest.w);
 }
 void main(){
  float d=distance(cameraPosition,world);
@@ -35,7 +114,7 @@ void main(){
    color=base*(.54+.34*top+.6*key)*(1.-.42*dusk)+vec3(.33,.18,.1)*flash;
  }else if(id<1.5){
    // Glass curtain wall, lit offices, metal mullions and mechanical floors.
-   float face=hash(vec2(info.z,floor(N.x*8.+N.z*3.)));
+   float face=hash(vec2(info.z,floor(N.x*8.+N.z*3.+.5)));
    vec2 cell=st/vec2(4.44,4.23);
    vec2 pane=fract(cell);
    float row=floor(cell.y);
@@ -63,6 +142,24 @@ void main(){
    color=mix(color,vec3(.135,.159,.183)+key*.12,fin*.44+vent*.19);
    color+=vec3(.47,.292,.096)*pow(vent,6.)*mix(.09,.72,face);
    color*=.54+.46*smoothstep(18.,193.,pos.y);
+   // Resolve individual rooms only while their furniture covers enough pixels.
+   if(d<660.&&fine>.018&&band<.5){
+    vec2 rooms=cell*vec2(.5,1.);
+    vec3 outward=N*sign(dot(eye,N));
+    float seed=hash(floor(rooms)+vec2(info.z,71.));
+    float roomID=hash(floor(rooms)+info.z*1.68);
+    vec3 inside=room(eye,outward,fract(rooms),seed,roomID,dusk);
+    float facing=clamp(dot(outward,eye),0.,1.);
+    float reflectance=.135+.835*pow(1.-facing,4.);
+    vec3 sky=glass*1.43+vec3(.013,.048,.075);
+    vec3 glazing=mix(inside*vec3(.92,.966,1.),sky,reflectance);
+    float border=min(pane.x,1.-pane.x);
+    float mullion=smoothstep(.013,.019,border)*smoothstep(.115,.138,pane.y)*smoothstep(.005,.023,1.-pane.y);
+    vec3 steel=vec3(.045,.073,.108)+key*.093+vec3(.17)*step(.085,pane.y)*step(pane.y,.109);
+    float blinds=step(.79,seed)*step(1.24-.67*roomID,pane.y);
+    glazing=mix(glazing,vec3(.55,.49,.39)*(.77+.17*sin(st.y*43.)),blinds*.82);
+    color=mix(color,mix(steel,glazing,mullion),fine*(1.-smoothstep(235.,660.,d)));
+   }
    float edge=min(st.x,info.y-st.x);
    color+=base*(.123*exp(-edge*.16)+.44*(1.-smoothstep(1.15,2.75,edge)))*step(.62,face);
    if(face>.76){

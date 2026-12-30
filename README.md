@@ -10,14 +10,14 @@ Choose a world, aircraft and mode on the launch screen. Select **Launch** to fly
 
 | World | Flight environment |
 | --- | --- |
-| Vesper Bay | City channels, light rail, moving ferries, towers and bridges beneath mountain ridges |
+| Vesper Bay | City channels, light rail, moving ferries, [glass towers with furnished rooms](views/interiors.jpg) and bridges beneath mountain ridges |
 | [Lumen Reach](views/lumen.jpg) | Floating islands, waterfalls, pink mist and a blue planet on the horizon |
-| [Pelagic Strait](views/pelagic.jpg) | Rocky islets, 34 [offshore wind turbines](views/turbine.jpg) with rotating blades and three angled-deck carriers with parked jets and radar masts |
+| [Pelagic Strait](views/pelagic.jpg) | Rocky islets, 34 [offshore wind turbines](views/turbine.jpg) on [triangular floating platforms](views/platform.jpg) and three [aircraft carriers](views/carrier.jpg) with parked jets, elevators and radar masts |
 | [Verdant Rift](views/3.jpg) | Forested river cliffs, spray and falling water |
 
 ## Aircraft
 
-The aircraft are original procedural models. One world unit is one metre. The clean airframe bounding boxes use published overall dimensions, with landing gear omitted. The flight tuning, armament and damage model are for arcade play.
+The [aircraft selector](views/hangar.jpg) shows the three original procedural models. Look for the Super Hornet’s tandem cockpit and long wing roots, the Raptor’s angular shoulders and flat nozzles, and the Rafale’s foreplanes, delta wing and single fin. One world unit is one metre. The clean airframe bounding boxes use published overall dimensions, with landing gear omitted. The flight tuning, armament and damage model are for arcade play.
 
 | Aircraft | Length | Wingspan | Height | Handling |
 | --- | ---: | ---: | ---: | --- |
@@ -60,7 +60,7 @@ When the red missile warning appears, release flares. Five pairs fire in a fan a
 
 For an aerial view, press **C** or tap the camera button three times from launch. The wide camera pulls back and follows the turn more slowly. Speed and bank affect the field of view.
 
-Use short cannon bursts to avoid overheating. Shots alternate between wing-mounted cannons and inherit the jet's velocity. Gravity and drag change their trajectory. Lead crossing targets. A hard turn creates short-lived counter-rotating wingtip trails. The flight and weapon models are designed for games.
+Use short cannon bursts to avoid overheating. Shots alternate between two model-specific gun ports and inherit the jet's velocity. Gravity and drag change their trajectory. Lead crossing targets. A hard turn creates short-lived counter-rotating wingtip trails. The flight and weapon models are designed for games.
 
 ## Friends
 
@@ -76,6 +76,8 @@ Solo play uses local game assets. Multiplayer loads a bundled PeerJS client and 
 ## Graphics
 
 The menu uses four original cinematic illustrations. The aircraft selector shows renders of the playable meshes. The scenic screenshots under `views/` include earlier aircraft designs.
+
+Fly close to Vesper Bay’s towers to see desks, screens, shelves and lounge furniture through the glass. A WebGL 2 shader traces the view into each room and blends the interior with the sky reflected on the glass. The rooms have visual depth and the towers remain solid obstacles. At long range the windows switch to simpler lighting.
 
 WebGL 2 provides the full rendering path. The aircraft have panel and rivet textures, metallic surfaces, Fresnel highlights, filtered directional shadows and animated exhaust. In WebGL 2 the sky includes drifting 3D cumulus towers. The water surface has travelling swells, transparent-looking shallows and animated waterfall foam. Impacts throw sections of the aircraft downrange with smoke or [water spray](views/splash.jpg). The world includes ray-marched clouds, low-altitude mist, volumetric light shafts, water ripples, planar reflections of the terrain and landmarks, shoreline caustics, terrain occlusion, filtered normal and roughness detail on aircraft, and particle effects. For performance, the game approximates subsurface scattering with light transmission through leaves and uses local ambient occlusion and baked terrain shadows. Phone layouts use smaller rendering budgets. Devices without WebGL 2 use simplified software graphics. Landscape orientation gives a wider view on phones.
 

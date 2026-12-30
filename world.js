@@ -211,6 +211,34 @@ void main(){
   float fleck=smoothstep(.42,.73,n(p*.55-drift)+.19*(n(p*1.36)-.5));
   col=mix(col,vec3(.86,.98,.975),breaker*(.18+.81*fleck)*(1.-smoothstep(180.,1450.,dist)));
  }
+ // Moving white water starts at the bow and opens into two trailing arms.
+ if(biome>1.5&&biome<2.5&&dist<3500.){
+  vec2 site=mod(p+18000.,36000.)-18000.;
+  vec2 q=site-(site.y>500.?vec2(-531.,2235.):site.y< -3020.?vec2(425.,-4350.):vec2(-360.,-1690.));
+  if(abs(q.x)<315.&&q.y> -202.&&q.y<1050.){
+   float a=q.y+190.;
+   vec2 along=q*vec2(.19,.077)-vec2(.48,2.48)*time;
+   float froth=.53*n(along)+.28*n(along*2.13)+.19*n(q*.79-time*.83);
+   float run=abs(q.x)+8.5*(froth-.5);
+   float hull=clamp(a*.326,0.,22.4);
+   float shoulder=abs(run-hull-2.7);
+   float wash=1.-smoothstep(.6,4.+13.*froth,shoulder);
+   wash*=1.-smoothstep(372.,451.,a);
+   float arm=abs(run-1.4-.235*a);
+   float wake=(1.-smoothstep(2.,8.+.05*a,arm))*(1.-smoothstep(51.,950.,a));
+   float washout=(1.-smoothstep(19.,47.+.053*a,run))*smoothstep(360.,410.,a)*(1.-smoothstep(409.,1170.,a));
+   float churn=clamp(wash*(.26+froth)+wake*.72+washout*.76,0.,1.)*smoothstep(-8.,4.,a);
+   col=mix(col,vec3(.84,.97,1.),churn*(.14+.8*smoothstep(.25,.75,froth)));
+  }
+  // Small collars of aerated water around the three pontoons.
+  float j=floor((900.-site.y)/589.+.5);
+  if(j>=0.&&j<17.){
+   vec2 r=vec2(abs(site.x)-570.-mod(j,3.)*374.,site.y-900.+589.*j);
+   float rim=min(length(r),min(length(r-vec2(78.,-28.)),length(r-vec2(17.,-81.))));
+   float bubbles=n(p*.54+drift);
+   col=mix(col,vec3(.78,.98,1.),(1.-smoothstep(.1,3.8,abs(rim-13.+wave)))*.75*bubbles);
+  }
+ }
  float age=time-contact.y;
  if(age>=0.&&age<4.){
   vec2 q=p-contact.xz-travel*age*6.;
