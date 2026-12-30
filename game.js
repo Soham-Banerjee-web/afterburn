@@ -5,6 +5,10 @@ import {Room} from './room.js';
 import {Flight} from './flight.js';
 import {hud} from './hud.js';
 import {AudioBus} from './effects.js';
+if(window.top!==window.self){
+ document.body.replaceChildren('Open Afterburn in its own tab to play.');
+ throw new Error('Embedded play disabled');
+}
 const $=id=>document.getElementById(id),sound=new AudioBus();
 const canvas=$('hud'),ctx=canvas.getContext('2d');
 let frameID=0;
@@ -46,7 +50,7 @@ function picker(world){
  const names=world?zones:planes;
  const tag=world?['Neon harbour','Floating islands','Open ocean','Rainforest canyon']:aircraft;
  const cards=names.map((name,i)=>world?'<button class="option" aria-pressed="'+((world?map:jet)===i)+'" data-i="'+i+'"><span>'+name+'</span><small>'+tag[i]+'</small></button>':
-  '<button class="option aircraft" aria-pressed="'+(jet===i)+'" data-i="'+i+'"><img alt="" src="views/jet'+i+'.webp?v=11"><div><small>'+tag[i]+'</small><span>'+name+'</span><small>'+types[i].length.toFixed(1)+' m long · '+types[i].span+' m span</small></div></button>').join('');
+  '<button class="option aircraft" aria-pressed="'+(jet===i)+'" data-i="'+i+'"><img alt="" src="views/jet'+i+'.webp?v=12"><div><small>'+tag[i]+'</small><span>'+name+'</span><small>'+types[i].length.toFixed(1)+' m long · '+types[i].span+' m span</small></div></button>').join('');
  modal('Flight setup',world?'World':'Aircraft','<div class="'+(world?'selects':'hangar')+'">'+cards+'</div>',[['Back',home]]);
  document.querySelectorAll('.option').forEach(b=>{
   if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(art/'+b.dataset.i+'.webp)';
@@ -63,11 +67,11 @@ function online(){
  state='options';
  modal('Multiplayer','Friends',rows([['Mode',modeName()],['World',zones[map]],['Aircraft',planes[jet]]])+
   '<label class="roomline">Room size<select id="slots"><option value="2">2 pilots</option><option value="4">4 pilots</option><option value="10">10 pilots</option></select></label>'+
-  '<label class="roomline">Join by code<input id="pin" autocomplete="off" maxlength="8" spellcheck="false" placeholder="8 letters / digits"></label>'+
-  '<p class="tip" id="roomhint">Create with your current settings, or enter a friend’s code to join. Keep the host tab open. Uses PeerJS and direct WebRTC connections. Share codes only with trusted friends.</p>',
+  '<label class="roomline">Join by code<input id="pin" autocomplete="off" maxlength="16" spellcheck="false" placeholder="16 characters"></label>'+
+  '<p class="tip" id="roomhint">Create with your current settings, or enter a friend’s code to join. Keep the host tab open. WebRTC can reveal your IP address to other pilots. Share codes only with trusted friends.</p>',
   [['Create room',()=>connect('')],['Join room',()=>{
    const key=$('pin').value.trim().toUpperCase();
-   if(/^[A-HJ-NP-Z2-9]{8}$/.test(key))connect(key);else $('roomhint').textContent='Enter the eight characters shown in the host lobby.';
+   if(/^[A-HJ-NP-Z2-9]{16}$/.test(key))connect(key);else $('roomhint').textContent='Enter the 16 characters shown in the host lobby.';
   }],['Back',leave]]);
 }
 $('friends').onclick=online;
@@ -90,7 +94,7 @@ function connect(key){
   go(){game.countdown=3;resume()},
   fail(message){
    cancelAnimationFrame(frameID);room=null;home();state='error';
-   modal('Multiplayer','Room closed',message,[['Retry',online],['Main menu',leave]]);
+   modal('Multiplayer','Room closed',escapeText(message),[['Retry',online],['Main menu',leave]]);
   }
  });
  room.connect({map,jet,mode:type(),max:slots},key);
@@ -135,7 +139,10 @@ function modal(type,title,content,actions){
  }
  $('actions').firstChild.focus({preventScroll:true});$('overlay').firstElementChild.scrollTop=0;
 }
-const rows=list=>list.map(([a,b])=>'<div class="row"><span>'+a+'</span><b>'+b+'</b></div>').join('');
+const escapeText=value=>{
+ const el=document.createElement('span');el.textContent=String(value);return el.innerHTML;
+};
+const rows=list=>list.map(([a,b])=>'<div class="row"><span>'+escapeText(a)+'</span><b>'+escapeText(b)+'</b></div>').join('');
 function guide(){
  const prevState=state;state='guide';
  const list=touch?[['Bank and turn','Stick left / right'],['Pitch','Stick up / down'],['Barrel roll / loop','Roll / Loop'],['Decoy flares','Flares'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Cycle 4 views','Camera icon'],['Pause','Ⅱ']]:

@@ -190,3 +190,7 @@ h1{font-size:min(8.4vw,13vh);margin-bottom:3.5vh}
  .hangar small{text-align:center}
  .hangar span{font-size:clamp(18px,2vw,22px);margin:8px 0}
 }
+
+#symbols{position:absolute;width:0;height:0}
+#pin{font-size:clamp(10px,2.9vw,16px)}
+#caption{overflow-wrap:anywhere}
