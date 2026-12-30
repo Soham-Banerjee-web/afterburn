@@ -50,7 +50,7 @@ function finish(plates,model){
     if(variant>.5&&variant<1.5&&skin>.5){
      vec2 p=q.xz+vec2(.3*sin(q.z*3.4),.17*sin(q.x*2.3));
      float cloud=sin(1.36*p.x+.62*p.y)+cos(1.05*p.y-1.2*p.x)+.47*sin(p.y*3.28+p.x*.94);
-     diffuseColor.rgb*=mix(.71,1.18,smoothstep(-.03,.4,cloud));
+     diffuseColor.rgb*=mix(.67,1.23,smoothstep(-.11,.51,cloud));
     }
     diffuseColor.rgb*=clamp(1.+etch*1.46,.42,1.5)*occlusion;
     metalnessFactor=mix(metalnessFactor,.34,skin);
@@ -73,7 +73,7 @@ function finish(plates,model){
     outgoingLight+=bounce*(.08+metalnessFactor*.43+.96*rim+glass*.55)*(1.-roughnessFactor)*occlusion;
     outgoingLight+=vec3(.15,.04,.002)*bright+vec3(.064,.076,.1)*nozzle*rim;
     outgoingLight=mix(outgoingLight,vec3(.011,.015,.024)+bounce*vec3(.91,.52,.21)*(.39+rim),glass);
-    float panel=clamp(1.+etch*1.76,.46,1.24);
+    float panel=clamp(1.+etch*(variant==1.?1.04:1.76),.46,1.24);
     outgoingLight*=panel*(1.-.24*skin*(1.-smoothstep(.0,.43,abs(abs(q.x)-2.04))));
     outgoingLight=outgoingLight/(vec3(1.)+outgoingLight*.73);
     #include <opaque_fragment>`);

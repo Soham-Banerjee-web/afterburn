@@ -247,7 +247,11 @@ export function batch(simple){
   const X=w/2,Z=l/2,m=Math.min(X,Z)*cut;
   const corners=cut?[[-X+m,Z],[X-m,Z],[X,Z-m],[X,-Z+m],[X-m,-Z],[-X+m,-Z],[-X,-Z+m],[-X,Z-m]]:[[-X,Z],[X,Z],[X,-Z],[-X,-Z]];
   const ring=(height,s)=>corners.map(([a,b])=>new V(x+a*s,height,z+b*s));
-  rings(ring(y,1),ring(y+h,taper),col,k,key);
+  const base=ring(y,1);
+  rings(base,ring(y+h,taper),col,k,key);
+  // Close elevated decks and projecting floors for approaches from below.
+  if(y>0&&w>1&&l>1)for(let i=1;i<base.length-1;i++)
+   face(base[0],base[i+1],base[i],base[i],k===1?metal:col,k===1?0:k,key);
  }
  function beam(a,b,width,col,kind=0,key=0,height=width){
   const p=new V(...a),q=new V(...b),dir=q.clone().sub(p).normalize();
@@ -256,6 +260,10 @@ export function batch(simple){
   const lift=side.clone().cross(dir).normalize().multiplyScalar(height/2);
   const ring=t=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([s,h])=>t.clone().addScaledVector(side,s).addScaledVector(lift,h));
   const p1=ring(p),p2=ring(q);
+  if(width>=1){
+   face(p1[3],p1[2],p1[1],p1[0],col,kind,key);
+   face(p2[0],p2[1],p2[2],p2[3],col,kind,key);
+  }
   for(let i=0;i<4;i++){
    const j=(i+1)%4;
    face(p1[i],p2[i],p2[j],p1[j],col,kind,key);

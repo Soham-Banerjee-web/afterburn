@@ -1,3 +1,4 @@
+import {collisionTest} from './contact.js';
 import {capacity,mount,rearm} from './stores.js';
 import {circuit} from './race.js';
 import {SoftwareRenderer} from './software.js';
@@ -20,7 +21,9 @@ export class Flight{
   this.camera=new T.PerspectiveCamera(59,1,.6,35000);
   this.world=makeWorld(scene,low||!context,!!context,map);
   this.fx=effects(scene,low,this.world.ground);this.course=circuit(scene,map);
+  // Collect only world and race geometry, before attaching stores or effects.
   this.player=airframe(false,model);scene.add(this.player);
+  this.contact=collisionTest(scene,this.player);
   this.exhaust=engines(this.player);this.ports=cannonPorts(this.player);
   this.trails=[this.fx.vortex(-1),this.fx.vortex(1)];
   this.rack=mount(this.player);
@@ -220,6 +223,7 @@ export class Flight{
    this.yaw-=[1,.89,1.18][this.model]*bankTurn*dt*(.82+68/this.speed);
   }
   this.forward=dir(this.yaw,this.pitch);
+  const from=this.p.clone(),previous=this.player.quaternion.clone();
   this.p.addScaledVector(this.forward,this.speed*dt);
   if(this.p.y>=5100){this.p.y=5100;if(this.timer<=0)this.tell('CEILING  •  PITCH DOWN',1)}
   this.distance+=this.speed*dt;
@@ -243,7 +247,8 @@ export class Flight{
     this.fx.spawn('spray',base,out.multiplyScalar(5+16*load).setY(5+10*load),.58,2+load*5,0xb5e9fa);
    }
   }
-  if(this.world.strike(this.p)){this.end("Structure impact");return}
+  this.world.update(this.p,this.time);
+  if(this.contact(from,this.p,this.player.quaternion,previous)){this.end("Structure impact");return}
   this.warning=this.p.y-h<140||this.p.y+this.forward.y*340<this.world.ground(this.p.clone().addScaledVector(this.forward,340))+60;
   if(this.p.y<h+3)this.end(h>0?'Terrain impact':'Water impact');
  }
@@ -496,7 +501,7 @@ export class Flight{
    gun.lit=Math.max(0,gun.lit-dt);
   }
   if(this.finish){this.delay-=dt;return}
-  this.fly(dt,input);this.world.update(this.p,this.time);
+  this.fly(dt,input);
   if(this.crash)return;
   this.follow(dt);
   if(this.room)this.network(dt);

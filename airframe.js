@@ -14,14 +14,14 @@ const paint=[0x94a6bf,0x626b74,0xa7adb2];
 const cache=new Map();
 // Independent airfoil stations. X, leading and trailing Z, maximum half thickness.
 const sections=[
- [[.02,-6,5,.45],[.72,-5.57,4.74,.36],[1.16,-4.98,4.32,.32],[1.64,-4.21,3.8,.25],[1.95,-3.14,3.64,.21],[2.15,-1.52,3.36,.18],[2.82,-1.07,3.31,.16],[4.83,.13,3.13,.12],[5.23,.35,2.97,.105],[7.26,1.53,2.8,.062]],
- [[.03,-6.72,5.36,.69],[.93,-5.87,5.2,.71],[1.68,-5.05,4.89,.65],[2.67,-4.16,4.64,.55],[2.72,-3.29,4.58,.44],[3.51,-2.46,4.23,.31],[5.45,-.42,3.49,.21],[7.34,1.56,2.74,.12],[7.75,2.02,2.57,.07]],
+ [[.02,-6,5,.45],[.72,-5.57,4.74,.36],[1.12,-5.09,4.32,.32],[1.62,-4.21,3.85,.25],[1.96,-3.49,3.61,.21],[2.05,-2.6,3.49,.18],[2.095,-1.86,3.49,.17],[2.82,-1.39,3.4,.16],[4.83,-.13,3.1,.12],[5.23,.12,3.04,.105],[7.26,1.40,2.73,.062]],
+ [[.03,-6.72,5.36,.69],[.93,-5.87,5.2,.71],[1.68,-5.05,4.89,.65],[2.67,-4.16,4.75,.55],[2.72,-2.98,4.71,.44],[3.51,-2.19,4.39,.31],[5.45,-.25,3.65,.21],[7.28,1.58,2.94,.125],[7.75,2.05,2.50,.075]],
  [[.04,-5.06,4.92,.61],[.82,-4.74,4.78,.46],[1.48,-4.04,4.7,.31],[1.98,-3.19,4.64,.245],[2.68,-2.31,4.56,.219],[3.56,-1.22,4.45,.178],[5.62,1.35,4.18,.11],[7.04,3.12,4.01,.065]]
 ];
 // Z, centre height, half width and half height of each fuselage frame.
 const bodies=[
  [[-10.48,-.18,.01,.01],[-9.67,-.127,.245,.21],[-8.44,-.08,.484,.426],[-7.27,-.016,.603,.56],[-6.55,.016,.659,.648],[-5.51,.072,.693,.71],[-4.72,.098,.725,.76],[-3.1,.107,.84,.787],[-1.19,.1,1.13,.804],[.76,.089,1.23,.744],[2.25,.051,1.16,.61],[4.54,.046,.72,.461],[6.18,.024,.35,.239],[6.43,0,.048,.038]],
- [[-11.1,-.153,.015,.013],[-10.47,-.092,.49,.163],[-9.41,-.013,.889,.354],[-8.83,.009,.981,.437],[-7.06,.075,1.117,.62],[-6.12,.096,1.167,.708],[-5,.125,1.35,.827],[-4.11,.162,1.733,.916],[-3.07,.162,2.153,.989],[-1.03,.142,2.534,1.027],[1.28,.106,2.593,.913],[3.75,.058,2.443,.782],[4.95,.035,2.22,.64],[5.57,.015,1.898,.424]],
+ [[-11.1,-.153,.015,.013],[-10.47,-.092,.412,.18],[-9.41,-.013,.803,.369],[-8.83,.009,.946,.46],[-7.06,.075,1.117,.62],[-6.12,.096,1.167,.708],[-5,.125,1.35,.827],[-4.11,.162,1.733,.916],[-3.07,.162,2.153,.989],[-1.03,.142,2.534,1.027],[1.28,.106,2.593,.913],[3.75,.058,2.443,.782],[4.95,.035,2.22,.64],[5.57,.015,1.898,.424]],
  [[-9.46,-.28,.009,.009],[-8.8,-.201,.255,.212],[-7.36,-.084,.601,.468],[-6.52,.029,.733,.615],[-5.24,.113,.812,.723],[-4.42,.144,.902,.75],[-3.62,.134,1.062,.811],[-2.12,.126,1.425,.868],[.33,.104,1.628,.88],[2.7,.067,1.453,.754],[4.7,.039,1.06,.562],[5.81,.03,.44,.393],[6.14,.039,.133,.155]]
 ];
 const canopies=[
@@ -198,12 +198,21 @@ function builder(model,hostile){
   // Fuselage shoulder, paired engine fairings and air ducts.
   const x=side*nx;
   if(!stealth)lathe(x,delta?[[-4.27,-.205,.54,.42],[-3.2,-.11,.898,.684],[-1.67,-.064,.971,.737],[1.7,-.037,.965,.768],[3.72,.021,.903,.774],[ext-1.33,.015,.834,.751]]:
-   [[-3.94,-.195,.53,.427],[-2.46,-.096,.862,.715],[-.02,-.058,.931,.789],[2.97,.017,.872,.795],[4.69,.018,.843,.761],[ext-1.3,.015,.812,.738]],skin);
+   [[-3.59,-.37,.53,.47],[-2.46,-.24,.862,.784],[-.02,-.172,.931,.819],[2.97,.017,.872,.795],[4.69,.018,.843,.761],[ext-1.3,.015,.812,.738]],skin);
   const lip=delta?Array.from({length:17},(_,j)=>{
    const a=Math.PI*j/16;return pt(.83+1.07*Math.sin(a),-.172+.664*Math.cos(a),-4.94+.689*Math.sin(a));
-  }):stealth?[pt(1.14,.42,-5.01),pt(2.67,.212,-4.16),pt(2.18,-.71,-3.64),pt(1.124,-.737,-4.37)]:
-    [pt(.71,.143,-4.26),pt(1.96,.115,-3.95),pt(1.62,-.729,-3.64),pt(.826,-.718,-4.03)];
-  grid([lip,lip.map(([a,b,z])=>[a,b,z+1.31])],skin,1,true);
+  }):stealth?[pt(1.14,.42,-5.01),pt(2.67,.212,-4.16),pt(2.03,-1.24,-3.64),pt(1.124,-1.25,-4.37)]:
+    [pt(.71,.143,-4.26),pt(1.96,.115,-3.95),pt(1.57,-1.04,-3.58),pt(.826,-1.03,-3.96)];
+  const duct=lip.map(([a,b,z])=>[a,b,z+1.31]);
+  if(delta)grid([lip,duct],skin,1,true);
+  else{
+   const aft=stealth?[pt(1,.68,-.67),pt(2.38,.21,-.67),pt(2.01,-1.07,-.67),pt(.86,-1.07,-.67)]:
+    [pt(.65,.33,-.78),pt(1.73,.1,-.78),pt(1.62,-.66,-.78),pt(.72,-.85,-.78)];
+   grid([lip,duct,aft],skin,1,true);
+   const rail=stealth?[[1.16,.42,-5.01],[2.67,.212,-4.16],[2.72,.16,-2.98]]:
+    [[.78,.25,-5.47],[1.61,.14,-4.23],[1.96,.115,-3.95],[2.05,.066,-2.6]];
+   grid(rail.map(([w,h,z])=>[pt(w*.76,h+.15,z),pt(w,h,z),pt(w,.016,z)]),skin,1);
+  }
   const inner=lip.map(([a,b,z])=>[a*.9+.14*side,b*.82-.023,z+.14]);
   grid([lip,inner],0x485461,1,true);
   for(let j=0;j<lip.length;j++){
@@ -213,8 +222,11 @@ function builder(model,hostile){
   }
   if(stealth){
    // Raised engine shoulders merge into the wide, flat dorsal surface.
-   const deck=[[1.37,.92,4.85],[1.02,.74,5.65],[.95,.39,6.13]];
-   grid(deck.map(([w,h,z])=>[pt(nx-w,.13,z),pt(nx-w*.61,h,z),pt(nx+w*.61,h,z),pt(nx+w,.13,z)]),skin);
+   const deck=[[1.19,1.06,-1.53],[1.36,1.19,.77],[1.38,1.17,2.86],[1.3,.98,4.85],[1.02,.74,5.65],[.95,.39,6.13]];
+   grid([[-3.32,1.03,2.31,-1.23],[-1,1,2.42,-1.14],[3,.94,2.23,-.91],[5,.48,2.11,-.55]].map(([z,l,r,y])=>[pt(l,0,z),pt(l,y,z),pt(r-.43,y,z),pt(r,-.31,z),pt(r,.07,z)]),skin);
+   grid([[-8.95,.94,.04],[-7.33,1.14,.13],[-5.18,1.42,.31],[-4.16,2.67,.212],[-2.98,2.72,.16]].map(([z,w,y])=>[pt(w-.18,y+.126,z),pt(w,y,z),pt(w,-.01,z)]),0x949598,1);
+   
+   grid(deck.map(([w,h,z])=>[pt(Math.max(0,nx-w),h*.72,z),pt(nx-w*.47,h*.974,z),pt(nx,h,z),pt(nx+w*.46,h*.953,z),pt(nx+w,.13,z)]),skin);
    quad(pt(1.09,.36,-5.11),pt(2.69,.16,-4.17),pt(2.69,.24,-3.31),pt(1.09,.64,-3.5),0x92999c);
   }
   if(model===1){
@@ -244,24 +256,28 @@ function builder(model,hostile){
   // Each fin is lofted from its own root, rudder hinge and cap stations.
   if(!delta||side===1){
    const rows=delta?[[0,.58,.28,5.88],[0,1.11,1.04,5.92],[0,3.94,3.62,5.69],[0,4.42,3.98,5.56],[0,4.53,4.16,5.41]]:
-    stealth?[[1.85,.51,.42,5.07],[2.13,1.07,1.02,5.24],[3.47,3.44,3.69,4.89],[3.56,3.64,3.92,4.83]]:
-    [[1.28,.341,1.04,5.65],[1.53,.986,1.89,5.84],[2.52,3.8,3.34,5.84],[2.54,3.89,3.4,5.51]];
+    stealth?[[1.84,.39,.62,5.37],[2.18,1.06,1.23,5.15],[3.29,3.21,3.21,4.53],[3.36,3.37,3.38,4.47]]:
+    [[1.21,.32,1.33,5.69],[1.49,.94,2.06,5.77],[2.41,3.52,3.87,5.67],[2.44,3.63,3.94,5.59]];
    const fin=(u,v,f=1,offset=0)=>{
     let j=Math.min(Math.floor(u*(rows.length-1)),rows.length-2);
     const [a,b,c,d]=rows[j].map((x,i)=>x+(rows[j+1][i]-x)*(u*(rows.length-1)-j));
     return pt(a+f*((.118-.092*u)*Math.sin(Math.PI*v)**.56+offset),b,c+(d-c)*v);
    };
    for(const f of [-1,1]){
-    const skinFin=stealth?0x555e6a:skin;
+    const skinFin=stealth?0x51565d:skin;
     const e=(u,v)=>fin(u,v,f,.011);
     const us=rows.map((_,j)=>j/(rows.length-1));
     grid(us.map(u=>[0,.09,.26,.5,.75,.9,1].map(v=>fin(u,v,f))),skinFin,1);
+    if(!delta){
+     grid(us.map(u=>[0,.06].map(v=>e(u,v))),stealth?0x959da3:0x788b9a,1);
+     if(!stealth&&f===1)lathe(side*2.43,[[3.79,3.605,.048,.046],[4.02,3.605,.071,.075],[5.58,3.605,.071,.075],[5.8,3.605,.027,.038]],0x3b4655,1,10);
+    }
     grid([.925,1].map(u=>[0,.19,.41,.74,1].map(v=>e(u,v))),trim,1);
     for(let i=1;i<us.length;i++)pipe(e(us[i-1],.723),e(us[i],.723),.012,0x394755);
     pipe(e(.312,.73),e(.312,.983),.014,dark);
     if(!hostile){
      // Fine tail codes.
-     const bars=stealth?['ABCEFG','EFG']:delta?['EF','BC']:['ABDEG','ACDFG'];
+     const bars=stealth?['AEFG','AEFG']:delta?['EF','BC']:['ABDEG','ACDFG'];
      const lines=[[0,0,1,0],[1,0,1,.5],[1,.5,1,1],[0,1,1,1],[0,.5,0,1],[0,0,0,.5],[0,.5,1,.5]];
      bars.forEach((bar,j)=>{for(const c of bar){
       const [a,b,x,y]=lines[c.charCodeAt(0)-65];
@@ -285,11 +301,13 @@ function builder(model,hostile){
     pipe(pt(1.12,.9,-6.79),pt(1.12,.92,-7.52),.064,dark);
    }
   }else{
-   const tailRows=stealth?[[1.72,3.7,8.31],[2.62,3.99,8.32],[5.54,6.87,7.95],[5.8,7.18,7.6]]:
-    [[1.37,3.74,7.94],[1.89,3.9,7.94],[4.22,5.61,7.11],[4.68,6,6.79]];
+   const tailRows=stealth?[[1.72,3.9,8.31],[2.48,4.42,8.32],[4.93,6.87,7.4],[5.19,7.13,7.18]]:
+    [[1.37,4.01,7.94],[1.89,4.22,7.94],[4.22,5.94,7.23],[4.47,6.16,6.94]];
    for(const face of [-1,1]){
     const surface=(r,v)=>{const [a,b,c]=r;return pt(a,-.035-(stealth?.01:.117)*(a-1.4)+face*(.022+.079*Math.sin(v*3.14)),b+v*(c-b))};
     grid(tailRows.map(r=>[0,.08,.33,.72,.92,1].map(v=>surface(r,v))),skin);
+    const panel=(r,v)=>{const q=surface(r,v);q[1]+=.012*face;return q};
+    for(let j=1;j<tailRows.length;j++)for(const v of [.14,.79])pipe(panel(tailRows[j-1],v),panel(tailRows[j],v),.013,0x434e57);
     grid(tailRows.map(r=>[0,.046].map(v=>{const q=surface(r,v);q[1]+=.006*face;return q})),stealth?0xa4a9aa:alloy,1);
    }
   }
@@ -298,6 +316,18 @@ function builder(model,hostile){
    pipe(pt(span,0,z-1.12),pt(span,0,z+1.19),.083,dark,1,10);
   }
   // Recessed ports leave the leading edge unobstructed.
+  if(!delta){
+   // Root fairings and trailing-edge actuator housings.
+   if(!stealth){
+    lathe(side*1.28,[[.82,.36,.016,.018],[2.33,.455,.284,.24],[4.87,.449,.265,.195],[5.98,.24,.03,.035]],skin,1,14);
+    for(const a of [2.58,4.1,5.64]){
+     const z=outline(model,a)[2];
+     lathe(side*a,[[z-1.53,-.08,.035,.025],[z-.44,-.12,.103,.13],[z+.11,-.095,.045,.061]],alloy,1,10);
+    }
+   }else{
+    grid(stations.filter(x=>x>=2.72).map(x=>[.01,.19].map(d=>{const [,a,b]=outline(model,x);const q=at(x,1-d/(b-a));q[1]+=.013;return q})),0xb3b4ae,1);
+   }
+  }
   const [gx,gy,gz]=ports[model];
   pipe(pt(gx,gy,gz),pt(gx,gy,gz+.465),.064,dark,1,10);
   if(!hostile){
@@ -352,7 +382,7 @@ function builder(model,hostile){
 }
 export function buildJet(hostile,model,finish,flare){
  const key=hostile?'foe'+model:model;
- if(!cache.has(key))cache.set(key,{geometry:builder(model,hostile),material:finish(etching(model),model),glass:new T.MeshPhongMaterial({color:[0x203748,0xc98b26,0x425b70][model],transparent:true,opacity:model===1?.58:.43,depthWrite:false,side:T.DoubleSide,shininess:110,specular:0xffeedc})});
+ if(!cache.has(key))cache.set(key,{geometry:builder(model,hostile),material:finish(etching(model),model),glass:new T.MeshPhongMaterial({color:[0x203748,0x9e651e,0x425b70][model],transparent:true,opacity:model===1?.62:model===0?.54:.43,depthWrite:false,side:T.DoubleSide,shininess:110,specular:0xffeedc})});
  const {geometry,material}=cache.get(key),group=new T.Group(),body=new T.Mesh(geometry,material);
  group.userData.model=model;group.add(body);
  const canopy=new T.Mesh(geometry.cover,cache.get(key).glass);canopy.renderOrder=1;group.add(canopy);

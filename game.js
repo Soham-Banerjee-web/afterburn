@@ -46,7 +46,7 @@ function picker(world){
  const names=world?zones:planes;
  const tag=world?['Neon harbour','Floating islands','Open ocean','Rainforest canyon']:aircraft;
  const cards=names.map((name,i)=>world?'<button class="option" aria-pressed="'+((world?map:jet)===i)+'" data-i="'+i+'"><span>'+name+'</span><small>'+tag[i]+'</small></button>':
-  '<button class="option aircraft" aria-pressed="'+(jet===i)+'" data-i="'+i+'"><img alt="" src="views/jet'+i+'.webp?v=10"><div><small>'+tag[i]+'</small><span>'+name+'</span><small>'+types[i].length.toFixed(1)+' m long · '+types[i].span+' m span</small></div></button>').join('');
+  '<button class="option aircraft" aria-pressed="'+(jet===i)+'" data-i="'+i+'"><img alt="" src="views/jet'+i+'.webp?v=11"><div><small>'+tag[i]+'</small><span>'+name+'</span><small>'+types[i].length.toFixed(1)+' m long · '+types[i].span+' m span</small></div></button>').join('');
  modal('Flight setup',world?'World':'Aircraft','<div class="'+(world?'selects':'hangar')+'">'+cards+'</div>',[['Back',home]]);
  document.querySelectorAll('.option').forEach(b=>{
   if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(art/'+b.dataset.i+'.webp)';

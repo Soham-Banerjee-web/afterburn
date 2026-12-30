@@ -378,7 +378,7 @@ export function makeWorld(scene,low,gpu=true,map=0){
    colors.push(c.r,c.g,c.b);
   }
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-  const m=new T.Mesh(g,mat);m.position.set(x,0,z);scene.add(m);
+  const m=new T.Mesh(g,mat);m.userData.land=true;m.position.set(x,0,z);scene.add(m);
   const coarse=[];
   for(let j=0;j<N;j+=2)for(let i=0;i<N;i+=2){
    const k=j*(N+1)+i,b=k+2*(N+1);
