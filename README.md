@@ -4,7 +4,7 @@
 
 Choose a world, aircraft and mode on the launch screen. Select **Launch** to fly solo. Select **Friends** to host or join a room. For a low-level introduction, start Free Flight in Vesper Bay and fly straight through the first neon arch. Use the camera button to inspect your aircraft and the changing exhaust under boost.
 
-![Kestrel flying through Vesper Bay](views/0.jpg)
+![F/A-18F Super Hornet](views/jet0.webp)
 
 ## Worlds
 
@@ -15,7 +15,17 @@ Choose a world, aircraft and mode on the launch screen. Select **Launch** to fly
 | [Pelagic Strait](views/pelagic.jpg) | Rocky islets, 34 [offshore wind turbines](views/turbine.jpg) with rotating blades and three angled-deck carriers with parked jets and radar masts |
 | [Verdant Rift](views/3.jpg) | Forested river cliffs, spray and falling water |
 
-Kestrel balances speed and handling. Spectre has the highest boost speed. Valkyrie turns most quickly. They share a twin-engine platform with different wing and tail geometry.
+## Aircraft
+
+The aircraft are original procedural models. One world unit is one metre. The clean airframe bounding boxes use published overall dimensions, with landing gear omitted. The flight tuning, armament and damage model are for arcade play.
+
+| Aircraft | Length | Wingspan | Height | Handling |
+| --- | ---: | ---: | ---: | --- |
+| [F/A-18F Super Hornet](views/jet0.webp) | 18.50 m | 13.68 m | 4.87 m | Balanced |
+| [F-22 Raptor](views/jet1.webp) | 18.90 m | 13.60 m | 5.10 m | Fastest boost |
+| [Rafale M](views/jet2.webp) | 15.30 m | 10.90 m | 5.30 m | Quickest turn |
+
+Dimensions come from the [US Navy](https://www.navy.mil/DesktopModules/ArticleCS/Print.aspx?Article=2383479&ModuleId=724&PortalId=1), [US Air Force](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104506/f-22-raptor/) and [Dassault Aviation](https://www.dassault-aviation.com/en/defense/rafale/specifications-and-performance-data/).
 
 ## Modes
 
@@ -44,7 +54,9 @@ Kestrel balances speed and handling. Spectre has the highest boost speed. Valkyr
 
 Hold a bank or pitch input to rotate continuously. For one full barrel roll or vertical loop, use the dedicated control. Steer left as you start a roll to go left. Both manoeuvres return to the starting attitude. Leave room for the flight path, especially near the sea and turbine blades.
 
-When the red missile warning appears, release flares. Five pairs fire in a fan and draw nearby guided missiles off course. The decoys attract missiles within 1,950 m for 1.32 seconds. The dispenser recharges in 4.5 seconds. Keep manoeuvring to evade cannon fire.
+When the red missile warning appears, release flares. Five pairs fire in a fan and draw nearby guided missiles off course. The decoys attract missiles within 1,950 m for 1.32 seconds. You can release another burst immediately. There is no cooldown or flare limit. Keep manoeuvring to evade cannon fire.
+
+**Rearming.** You start a dogfight with six missiles. A green lock is required for launch. The counter shows the remaining load, with a brief cycling delay between launches. Wave changes do not refill the rack. Fly through a cyan ring to top up, even before you run out. When empty, use the direction, range and target altitude on the HUD. The cannon and flares still work. Leave the ring before attempting another pass.
 
 For an aerial view, press **C** or tap the camera button three times from launch. The wide camera pulls back and follows the turn more slowly. Speed and bank affect the field of view.
 
@@ -63,7 +75,7 @@ Solo play uses local game assets. Multiplayer loads a bundled PeerJS client and 
 
 ## Graphics
 
-The menu uses four original cinematic illustrations. The images under `views/` show the playable 3D scenes with the HUD hidden.
+The menu uses four original cinematic illustrations. The aircraft selector shows renders of the playable meshes. The scenic screenshots under `views/` include earlier aircraft designs.
 
 WebGL 2 provides the full rendering path. The aircraft have panel and rivet textures, metallic surfaces, Fresnel highlights, filtered directional shadows and animated exhaust. In WebGL 2 the sky includes drifting 3D cumulus towers. The water surface has travelling swells, transparent-looking shallows and animated waterfall foam. Impacts throw sections of the aircraft downrange with smoke or [water spray](views/splash.jpg). The world includes ray-marched clouds, low-altitude mist, volumetric light shafts, water ripples, planar reflections of the terrain and landmarks, shoreline caustics, terrain occlusion, filtered normal and roughness detail on aircraft, and particle effects. For performance, the game approximates subsurface scattering with light transmission through leaves and uses local ambient occlusion and baked terrain shadows. Phone layouts use smaller rendering budgets. Devices without WebGL 2 use simplified software graphics. Landscape orientation gives a wider view on phones.
 
@@ -71,4 +83,4 @@ WebGL 2 provides the full rendering path. The aircraft have panel and rivet text
 
 Run `python -m http.server 8000` in the repository root and open <http://localhost:8000/>. No build is needed. The site publishes from the root of the `gh-pages` branch. The development branch is `main`.
 
-The world is generated by `world.js`, `bay.js`, `regions.js`, `fleet.js`, `ecology.js`, `cumulus.js` and `atmosphere.js`. Aircraft and simulation live in `airframe.js`, `jet.js`, `flight.js`, `impact.js`, `effects.js` and `race.js`. The browser UI uses `game.js` and `hud.js`. The room protocol is in `room.js`. The bundled libraries are Three.js r180 and PeerJS 1.5.5. See NOTICES.txt for third-party licences.
+The world is generated by `world.js`, `bay.js`, `regions.js`, `fleet.js`, `ecology.js`, `cumulus.js` and `atmosphere.js`. Aircraft and simulation live in `airframe.js`, `jet.js`, `stores.js`, `flight.js`, `impact.js`, `effects.js` and `race.js`. The browser UI uses `game.js` and `hud.js`. The room protocol is in `room.js`. The bundled libraries are Three.js r180 and PeerJS 1.5.5. See NOTICES.txt for third-party licences.

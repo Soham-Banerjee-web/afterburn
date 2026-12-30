@@ -1,3 +1,4 @@
+import {capacity} from './stores.js';
 import {Vector3 as V} from './three.lib.js';
 const white='#efffff',gold='#ffb171',green='#81ffd2',red='#ff654e',dark='#061829ae';
 export function hud(ctx,g,touch){
@@ -31,6 +32,8 @@ export function hud(ctx,g,touch){
   const f=ctx.createRadialGradient(c,h*.5,1,c,h*.5,Math.hypot(w,h)*.5);
   f.addColorStop(.35,'#ff000000');f.addColorStop(1,'rgba(255,50,12,'+g.flash*1.9+')');box(0,0,w,h,f);
  }
+ const cyan='#6ffbff';
+ const resupply=!g.free&&g.missiles<capacity?g.station.point:null;
  const course=Math.atan2(g.forward.x,-g.forward.z);
  const heading=(course*180/Math.PI%360+360)%360,top=port?95:small?27:39;
  const compass=port?98:Math.min(198,w*.19);
@@ -97,6 +100,38 @@ export function hud(ctx,g,touch){
   text(sign<0?'KM/H':'ALT M',x,y+29,white,unit-1);
  }
  if(!g.free){
+  if(resupply){
+   const v=resupply.clone().project(g.camera),dist=resupply.distanceTo(g.p);
+   const delta=resupply.clone().sub(g.p).applyQuaternion(g.camera.quaternion.clone().invert());
+   const inside=v.z<1&&v.z>0&&Math.abs(v.x)<.86&&Math.abs(v.y)<.72;
+   const a=Math.atan2(-delta.y,Math.abs(delta.x)<1&&delta.z>0?1:delta.x);
+   const x=inside?c*(1+v.x):c+w*.399*Math.cos(a);
+   const y=inside?h*.5*(1-v.y):h*.46+h*.238*Math.sin(a);
+   const size=g.missiles<2?10:7;
+   if(dist>198){
+    ctx.save();ctx.translate(x,y);
+    if(inside){
+     line([0,-size,size,0,0,size,-size,0,0,-size],cyan,2);
+     line([-3,0,3,0],cyan,1.5);line([0,-3,0,3],cyan,1.5);
+    }else{
+     ctx.rotate(a);line([-6,-7,5,0,-6,7],cyan,3);line([-11,-5,-3,0,-11,5],cyan,1.5);
+    }
+    ctx.restore();
+    const labelX=Math.max(59,Math.min(w-59,x)),labelY=y>h*.54?y-16:y+24;
+    if(g.missiles<=2||inside){
+     box(labelX-54,labelY-12,108,17,dark);
+     text('RELOAD  '+Math.round(dist)+' M',labelX,labelY,cyan,10);
+    }
+   }
+   if(!g.missiles){
+    const off=Math.atan2(resupply.x-g.p.x,g.p.z-resupply.z)-course;
+    const degrees=Math.round(Math.atan2(Math.sin(off),Math.cos(off))*180/Math.PI);
+    const turn=Math.abs(degrees)<4?'AHEAD':(degrees<0?'LEFT ':'RIGHT ')+Math.abs(degrees)+'°';
+    text('RELOAD',pad,sy+unit*2+43,cyan,unit,'left');
+    text(turn+'  '+Math.round(dist)+' M',pad,sy+unit*2+58,cyan,unit-1,'left');
+    text('ALT '+resupply.y+' M',pad,sy+unit*2+73,cyan,unit-1,'left');
+   }
+  }
   let onTarget=false;
   for(const e of g.enemies){
    const v=e.p.clone().project(g.camera);
@@ -133,6 +168,11 @@ export function hud(ctx,g,touch){
    circle(rx,ry,r,dark,1,true);circle(rx,ry,r,'#cdf5ffb0');circle(rx,ry,r*.52,'#bceaff55');
    line([rx-r,ry,rx+r,ry],'#bceaff66');line([rx,ry-r,rx,ry+r],'#bceaff66');
    line([rx,ry-7,rx-5,ry+5,rx,ry+3,rx+5,ry+5],green,1,true);
+   if(resupply){
+    const b=Math.atan2(resupply.x-g.p.x,g.p.z-resupply.z)-course;
+    const d=Math.min(r-4,r*resupply.distanceTo(g.p)/2200),x=rx+d*Math.sin(b),y=ry-d*Math.cos(b);
+    line([x,y-4,x+4,y,x,y+4,x-4,y,x,y-4],cyan,1.8);
+   }
    for(const e of g.enemies){
     const a=e.p.clone().sub(g.p),b=Math.atan2(a.x,-a.z)-course,d=Math.min(r-3,r*e.range/2200);
     circle(rx+Math.sin(b)*d,ry-Math.cos(b)*d,3,e===g.target?gold:red,1,true);
@@ -140,11 +180,11 @@ export function hud(ctx,g,touch){
   }
   if(!touch){
    const ry=h-61;
-   text('X  FLARES  '+(g.flareCool>0?g.flareCool.toFixed(1)+' S':'READY'),w-pad,ry-52,g.flareCool?white:green,unit,'right');
+   text('X  FLARES  ∞',w-pad,ry-52,green,unit,'right');
    text(g.room?'PILOT '+(g.room.id+1):'SCORE  '+String(g.score).padStart(6,'0'),w-pad,ry-27,white,unit+3,'right');
    text(g.jammed?'OVERHEAT':'CANNON',w-pad,ry,g.jammed?red:white,unit,'right');
    box(w-pad-190,ry-10,92,6);box(w-pad-190,ry-10,92*clamp01(1-g.heat),6,g.jammed?red:green);
-   text('MISSILE  '+(g.cool>0?g.cool.toFixed(1)+' S':g.lock===1?'LOCKED':'READY'),w-pad,ry+26,g.cool?white:green,unit,'right');
+   text('MSL  '+g.missiles+'/'+capacity+'  '+(!g.missiles?'RELOAD':g.cool>0?'CYCLING':g.lock===1?'LOCKED':'READY'),w-pad,ry+26,!g.missiles?cyan:g.cool?white:green,unit,'right');
    if(g.time<14&&h>550)text('E  TRACK   SPACE  FIRE   F  MISSILE   X  FLARES',c,h-28,white,unit-1);
   }else{
    const y=port?h*.683:h-22;

@@ -1,3 +1,5 @@
+import {types} from './airframe.js';
+import {capacity} from './stores.js';
 import {planes,zones} from './regions.js';
 import {Room} from './room.js';
 import {Flight} from './flight.js';
@@ -35,7 +37,7 @@ function mode(f,r=false){
  free=f;racing=r;
  for(const [id,on] of [['combat',!free],['explore',free&&!racing],['race',racing]])$(id).setAttribute('aria-pressed',String(on));
  $('desc').textContent=racing?'Clear nine gates in order. Miss a gate and lose 2 s.':free?'Explore the landscape with unlimited flight time.':'Eliminate three waves of enemy fighters.';
- $('zone').textContent=zones[map];$('aircraft').textContent=planes[jet];
+ $('zone').textContent=zones[map];$('aircraft').textContent=types[jet].short;
  document.querySelector('.art').style.backgroundImage='url(art/'+map+'.webp)';
 }
 $('combat').onclick=()=>mode(false);$('explore').onclick=()=>mode(true);$('race').onclick=()=>mode(true,true);
@@ -43,11 +45,12 @@ function picker(world){
  state='picker';
  const names=world?zones:planes;
  const tag=world?['Neon harbour','Floating islands','Open ocean','Rainforest canyon']:aircraft;
- const cards=names.map((name,i)=>'<button class="option" aria-pressed="'+((world?map:jet)===i)+'" data-i="'+i+'"><span>'+name+'</span><small>'+tag[i]+'</small></button>').join('');
- modal('Flight setup',world?'World':'Aircraft','<div class="selects">'+cards+'</div>',[['Back',home]]);
+ const cards=names.map((name,i)=>world?'<button class="option" aria-pressed="'+((world?map:jet)===i)+'" data-i="'+i+'"><span>'+name+'</span><small>'+tag[i]+'</small></button>':
+  '<button class="option aircraft" aria-pressed="'+(jet===i)+'" data-i="'+i+'"><img alt="" src="views/jet'+i+'.webp?v=9"><div><small>'+tag[i]+'</small><span>'+name+'</span><small>'+types[i].length.toFixed(1)+' m long · '+types[i].span+' m span</small></div></button>').join('');
+ modal('Flight setup',world?'World':'Aircraft','<div class="'+(world?'selects':'hangar')+'">'+cards+'</div>',[['Back',home]]);
  document.querySelectorAll('.option').forEach(b=>{
   if(world)b.style.backgroundImage='linear-gradient(0deg,#031128 5%,#02112c24),url(art/'+b.dataset.i+'.webp)';
-  else b.style.backgroundImage='linear-gradient(0deg,#031128f0,transparent 70%),url(views/'+b.dataset.i+'.jpg?v=8)';
+
   b.onclick=()=>{if(world)map=Number(b.dataset.i);else jet=Number(b.dataset.i);mode(free,racing);home()};
  });
 }
@@ -137,7 +140,7 @@ function guide(){
  const prevState=state;state='guide';
  const list=touch?[['Bank and turn','Stick left / right'],['Pitch','Stick up / down'],['Barrel roll / loop','Roll / Loop'],['Decoy flares','Flares'],['Change speed','Boost / Brake'],['Follow a fighter','Tap Track'],['Cannon','Hold Fire'],['Guided missile','Tap Missile'],['Cycle 4 views','Camera icon'],['Pause','Ⅱ']]:
  [['Bank and turn','A / D or ← / →'],['Pitch','W / S or ↑ / ↓'],['Barrel roll / loop','R / L'],['Decoy flares','X'],['Afterburner','Shift'],['Air brake','B'],['Follow a fighter','Hold E'],['Cannon','Hold Space'],['Guided missile','F'],['Cycle 4 views','C'],['Pause','Esc / P']];
- modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Hold bank or pitch for a full rotation. Steer left as you start a left roll. Drop flares on a missile warning. A green lock enables missile launch. '+(touch?'Countersteer to level out. Moving the stick cancels tracking.':'Bank and pitch hold on release. Countersteer to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
+ modal('Flight manual','Controls','<div class="helpgrid">'+rows(list)+'</div><p class="tip">Hold bank or pitch for a full rotation. Steer left as you start a left roll. Tap flares as often as needed. Fire on a green lock. Each dogfight starts with six missiles. Fly through a cyan ring to rearm. '+(touch?'Countersteer to level out. Moving the stick cancels tracking.':'Bank and pitch hold on release. Countersteer to level out.')+'</p>',[['Back',()=>prevState==='paused'?pause():home()]]);
 }
 $('guide').onclick=guide;
 function home(){
@@ -151,7 +154,7 @@ function pause(){
   modal('Online • Pilot '+(room.id+1),'In flight','Other pilots are still flying. '+(room.host?'Leaving closes the room for everyone.':''),[['Resume',resume],['Leave room',leave]]);
   return;
  }
- modal('Flight paused','Paused',rows(free?[['Mode','Free flight'],['Distance',(game.distance/1000).toFixed(1)+' km']]:[['Wave',game.wave+' / 3'],['Fighters down',game.kills+' / 12'],['Score',game.score]]),
+ modal('Flight paused','Paused',rows(free?[['Mode','Free flight'],['Distance',(game.distance/1000).toFixed(1)+' km']]:[['Wave',game.wave+' / 3'],['Fighters down',game.kills+' / 12'],['Missiles',game.missiles+' / '+capacity],['Score',game.score]]),
  [['Resume',resume],['Controls',guide],['Main menu',home]]);
 }
 function results(){
@@ -209,12 +212,11 @@ function loop(now){
  if(room?.winner!==undefined&&racing&&game.gate===9&&!game.finish)game.end('Course complete');
  if(touch){
   const flares=$('flares');
-  flares.textContent=game.flareCool>.05?game.flareCool.toFixed(1)+' s':'Flares';
-  flares.classList.toggle('ready',game.threat>0&&game.flareCool<=0);
+  flares.classList.toggle('ready',game.threat>0);
  }
  if(touch&&!free){
-  $('missile').lastElementChild.textContent=game.cool>0?game.cool.toFixed(1):'Missile';
-  $('missile').style.borderColor=game.lock===1&&!game.cool?'#7affbe':'';
+  $('missile').lastElementChild.textContent=game.missiles?'MSL '+game.missiles+'/'+capacity:'Reload';
+  $('missile').style.borderColor=!game.missiles?'#63f6ff':game.lock===1&&!game.cool?'#7affbe':'';
  }
  if(game.finish&&game.delay<=0){results();return}
  frameID=requestAnimationFrame(loop);

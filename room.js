@@ -1,5 +1,5 @@
 // Host-and-spoke WebRTC. Signalling is contacted only after Create or Join.
-const prefix='afterburn-bay8-';
+const prefix='afterburn-bay9-';
 const validJet=i=>[0,1,2].includes(i);
 const validId=i=>Number.isInteger(i)&&i>=0&&i<10;
 const code=()=>Array.from(crypto.getRandomValues(new Uint8Array(8)),i=>'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[i%32]).join('');
@@ -132,4 +132,4 @@ export class Room {
   this.closed=true;clearTimeout(this.timeout);this.peer?.destroy();
  }
 }
-function validFrame(a){return Array.isArray(a)&&a.length===10&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e7)}
+function validFrame(a){return Array.isArray(a)&&a.length===11&&Number.isInteger(a[10])&&a[10]>=0&&a[10]<=6&&a.every(x=>Number.isFinite(x)&&Math.abs(x)<1e7)}

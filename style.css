@@ -166,3 +166,27 @@ h1{font-size:min(8.4vw,13vh);margin-bottom:3.5vh}
 @media (max-width:660px) and (orientation:landscape){
  #touch{--unit:clamp(41px,8.1vw,52px)}
 }
+.hangar{display:grid;gap:10px}
+.hangar .aircraft{width:100%;flex-direction:row;align-items:center;text-align:left;justify-content:start;padding:5px 12px 5px 0;gap:10px;background:linear-gradient(108deg,#38546b,#152a3b 55%,#0c1b2c);min-height:96px}
+.hangar img{width:42%;object-fit:contain;filter:drop-shadow(0 6px 5px #0008)}
+.hangar span{display:block;margin:4px 0;font-size:clamp(17px,4vw,22px);letter-spacing:.04em;color:white}
+.hangar small{display:block;font-size:clamp(8px,2.25vw,10px);line-height:1.4;letter-spacing:.02em;text-transform:none}
+.hangar .aircraft[aria-pressed=true] small:first-child{color:#ffab78}
+@media(max-height:550px) and (orientation:landscape){
+ section:has(.hangar){width:min(90vw,780px);padding:12px 16px}
+ .hangar{grid-template-columns:repeat(3,1fr)}
+ .hangar .aircraft{flex-direction:column;gap:2px;padding:4px;text-align:center}
+ .hangar img{height:22vh;width:100%}
+ .hangar span{font-size:16px}
+ .hangar small{font-size:9px;text-align:center}
+}
+#touch #missile span{font-size:clamp(9px,calc(var(--unit)*.19),12px);letter-spacing:0}
+.hangar .aircraft[aria-pressed=false]:hover{border-color:#d0ebff;box-shadow:none}
+@media(min-width:850px) and (min-height:551px){
+ section:has(.hangar){width:min(90vw,930px)}
+ .hangar{grid-template-columns:repeat(3,1fr);gap:14px}
+ .hangar .aircraft{flex-direction:column;gap:14px;padding:14px 8px 22px;text-align:center}
+ .hangar img{width:100%;height:min(24vh,160px)}
+ .hangar small{text-align:center}
+ .hangar span{font-size:clamp(18px,2vw,22px);margin:8px 0}
+}

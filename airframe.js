@@ -1,17 +1,23 @@
 import * as T from './three.lib.js';
 const V=T.Vector3;
-export const spans=[7.26,7.75,7.04],tips=[3.57,4.48,2.13];
-export const nacelle=[1.51,1.29,1.68],tail=[6.35,6.99,6.08];
+// Metres, measured on the clean airframe. These are game models, gear retracted.
+export const types=[
+ {name:'F/A-18F Super Hornet',short:'F/A-18F',length:18.5,span:13.68,height:4.87},
+ {name:'F-22 Raptor',short:'F-22',length:18.9,span:13.6,height:5.1},
+ {name:'Rafale M',short:'Rafale M',length:15.3,span:10.9,height:5.3}
+];
+export const spans=[7.26,7.75,7.04],tips=[3.16,3.11,4.14];
+export const nacelle=[1.13,1.29,1.02],tail=[6.35,6.99,6.08];
 const accents=[0xf0a843,0x4bc5ca,0xeb6853];
-const paint=[0x647083,0x414e63,0x909da9];
+const paint=[0x8997aa,0x4f5e70,0x9ca3af];
 const cache=new Map();
 
 // Airfoil stations run across the half span. Each station has a leading and
 // trailing edge, half thickness and dihedral. The three jets have distinct plans.
 const sections=[
- [[.05,-6.7,5.5,.63],[.68,-6.14,5.34,.56],[1.15,-5.29,5.02,.52],[1.68,-4.24,4.92,.54],[2.2,-3.67,4.88,.44],[2.72,-2.97,5.08,.3],[3.28,-2.31,4.77,.223],[4.86,-.49,4.29,.162],[6.49,1.38,3.82,.109],[7.3,2.32,3.59,.065]],
- [[.04,-7,6.31,.64],[.91,-6,5.98,.54],[1.65,-4.78,5.21,.52],[2.21,-3.57,5.31,.4],[2.68,-2.89,5.58,.29],[4.32,-.95,5.19,.18],[5.66,.56,5.39,.136],[7.81,3.21,4.49,.063]],
- [[.05,-6.45,5.04,.61],[.83,-5.58,4.85,.54],[1.49,-4.38,4.79,.49],[2.01,-3.81,4.5,.45],[2.69,-3.34,4.14,.31],[3.52,-2.75,3.69,.226],[5.6,-.94,2.76,.138],[7.09,.32,2.14,.074]]
+ [[.05,-6.7,5.5,.56],[.68,-6.14,5.34,.49],[1.15,-5.29,5.02,.43],[1.68,-3.7,4.7,.37],[2.2,-2.11,4.01,.32],[2.72,-1.35,3.97,.25],[3.28,-.97,3.89,.191],[4.86,-.02,3.62,.15],[6.49,.96,3.31,.105],[7.3,1.46,3.2,.061]],
+ [[.04,-7,6.31,.64],[.91,-6,5.98,.54],[1.65,-4.78,5.21,.52],[2.21,-3.57,5.31,.4],[2.68,-3.09,5.58,.29],[4.32,-1.37,4.77,.18],[5.66,.04,4.12,.136],[7.81,2.33,3.14,.063]],
+ [[.05,-6.45,5.04,.61],[.83,-5.58,4.85,.54],[1.49,-4.38,4.79,.49],[2.01,-3.81,4.65,.45],[2.69,-2.95,4.53,.31],[3.52,-1.89,4.44,.226],[5.6,.83,4.27,.138],[7.09,2.84,4.16,.074]]
 ];
 function outline(model,x){
  const rows=sections[model];let i=1;
@@ -122,7 +128,8 @@ function builder(model,hostile){
  const nose=-[9.86,10.5,9.31][model];
  lathe(0,[[nose,.052,.009,.014],[nose+.44,.064,.133,.108],[-7.47,.099,.51,.393],[-6.39,.127,.79,.521],[-5.33,.153,.949,.611],[-4.13,.156,1.14,.705],[-2.65,.151,1.44,.767],[-1.68,.15,1.57,.776],[.03,.138,1.74,.726],[1.75,.11,1.59,.646],[3.17,.081,1.12,.553],[4.74,.062,.742,.418],[5.27,.055,.358,.245],[ext-.39,.03,.024,.045]],skin);
  lathe(0,[[nose-.025,.052,.004,.009],[nose+.436,.064,.137,.115],[-7.47,.099,.517,.397]],0x384253,1);
- const glass=[[-6.03,.652,.045,.035],[-5.81,.69,.221,.212],[-5.38,.74,.398,.429],[-4.85,.81,.519,.586],[-4.15,.85,.584,.69],[-3.35,.87,.59,.68],[-2.65,.885,.551,.576],[-2.04,.887,.468,.41],[-1.43,.89,.344,.209],[-.74,.857,.092,.015]];
+ let glass=[[-6.03,.652,.045,.035],[-5.81,.69,.221,.212],[-5.38,.74,.398,.429],[-4.85,.81,.519,.586],[-4.15,.85,.584,.69],[-3.35,.87,.59,.68],[-2.65,.885,.551,.576],[-2.04,.887,.468,.41],[-1.43,.89,.344,.209],[-.74,.857,.092,.015]];
+ if(model!==0)glass=glass.map(([z,y,w,h])=>[-6.03+(z+6.03)*.78,y,w*.94,h*.95]);
  lathe(0,glass,0x172532,2,36);
  lathe(0,glass.map(([z,y,w,h])=>[z,y-.075,w*1.102,h*.68]),0x1a2130,1);
  lathe(0,[[-2.39,.83,.465,.35],[-1.7,.83,.5,.4],[-.59,.78,.424,.313],[1.59,.649,.298,.261],[3.47,.499,.155,.147],[4.41,.427,.025,.034]],skin);
@@ -157,6 +164,17 @@ function builder(model,hostile){
   const back=lip.map(([a,b,c])=>[a,b,c+1.41]);
   grid([lip,back],0x2c3544,1,true);quad(...lip,0x090d14,1);
   for(let j=0;j<4;j++)pipe(lip[j],lip[(j+1)%4],.047,alloy);
+  if(model===1){
+   // F-22 rectangular exhausts, feathered actuator covers and recessed throat.
+   const rect=(z,w,h)=>[pt(nx-w,h,z),pt(nx+w,h,z),pt(nx+w,-h,z),pt(nx-w,-h,z)];
+   grid([rect(ext-1.64,.81,.73),rect(ext-.94,.94,.55),rect(ext,.94,.342)],0x525866,3,true);
+   grid([rect(ext,.94,.342),rect(ext,.86,.274),rect(ext-.65,.72,.262)],0x272931,3,true);
+   quad(...rect(ext-.65,.72,.262),dark,3);
+   for(const sy of [-1,1])for(let j=0;j<8;j++){
+    const a=nx-.934+j*.234,b=a+.218;
+    quad(pt(a,.562*sy,ext-.97),pt(b,.562*sy,ext-.97),pt(b,.351*sy,ext+.03),pt(a,.351*sy,ext+.03),j%2?0x81828a:0x636470,3);
+   }
+  }else{
   // Exhaust petals overlap along the axis, with an annular throat and ceramic liner.
   for(const [a,b,r,l,col] of [[1.44,1.31,.826,.819,dark],[1.31,1.06,.819,.824,0x767579],[1.06,.96,.832,.831,0x202632],[.96,.05,.821,.671,0x2b3038],[.05,0,.673,.582,0x262731],[0,.53,.581,.477,0x666477],[.53,.54,.48,.004,0x373055]]){
    lathe(x,[[ext-a,.015,r,r*.953],[ext-b,.015,l,l*.953]],col,3);
@@ -169,9 +187,11 @@ function builder(model,hostile){
    quad(radial(a,.023,.568),radial(b,.023,.568),radial(b,.51,.476),radial(a,.51,.476),0x656982,3);
    if(!hostile)pipe(radial(a,.733,.803),radial(a,.194,.72),.011,0xaaa19c,3,4);
   }
-  // Two beveled swept rudders, full thickness at the hinge and narrow at the tips.
-  const lean=[.42,.68,.31][model],height=[2.91,2.28,3.16][model];
-  const fin=(u,v,bias=0)=>pt(nx-.39+u*height*lean+bias,.508+height*u,ext-4.92+u*2.61+(3.63-u*2.47)*v);
+  }
+  // Twin canted tails or a single dorsal fin on the canard delta.
+  if(model!==2||side===1){
+  const lean=[.39,.56,0][model],height=[3.05,2.78,3.95][model];
+  const fin=(u,v,bias=0)=>pt((model===2?0:nx+(model===1?.37:.09))+u*height*lean+bias,.508+height*u,ext-4.92+u*2.61+(3.63-u*2.47)*v);
   for(const face of [-1,1]){
    const section=(u,v,pad=0)=>fin(u,v,face*((.097-.068*u)*Math.sin(Math.PI*v)**.54+pad));
    grid([0,.08,.29,.74,.96,1].map(u=>[0,.034,.12,.38,.71,.925,1].map(v=>section(u,v))),0x293643,1);
@@ -182,10 +202,24 @@ function builder(model,hostile){
    pipe(logo(.065,.773),logo(.756,.796),.016,0x0d1420);
   }
   pipe(fin(.04,0),fin(1,0),.028,alloy);
-  if(model!==1){
-   const foil=(u,v,y)=>pt(nx+.42+u*2.37,.01-.156*u+y,ext-3.22+u*2.486+(3.36-u*2.42)*v);
+  }
+  if(model===2){
+   // Swept canards forward of the intakes.
+   const canard=(u,v,y)=>pt(.96+u*2.67,.49+u*.19+y,-4.49+2.18*u+(2.11-1.56*u)*v);
+   for(const sign of [-1,1])grid([0,.56,1].map(u=>[0,.14,.39,.76,1].map(v=>canard(u,v,sign*(.009+.066*Math.sin(v*Math.PI))))),skin);
+   pipe(canard(0,0,0),canard(1,0,0),.026,alloy);
+   if(side===1){
+    pipe(pt(.68,.46,-6.23),pt(1.12,.9,-6.79),.059,alloy);
+    pipe(pt(1.12,.9,-6.79),pt(1.12,.92,-7.52),.064,dark);
+   }
+  }else{
+   const foil=(u,v,y)=>pt(nx+.42+u*(model===1?3.37:2.82),.01-.156*u+y,ext-3.18+u*2.486+(4.2-u*2.96)*v);
    for(const sign of [-1,1])grid([0,.4,1].map(u=>[0,.06,.36,.76,1].map(v=>foil(u,v,sign*(.014+.086*Math.sin(v*3.14))))),skin);
    pipe(foil(.91,0,.073),foil(.91,1,.073),.048,trim);
+  }
+  if(model!==1){
+   const z=tips[model]-.78;
+   pipe(pt(span,0,z-1.12),pt(span,0,z+1.19),.083,dark,1,10);
   }
   // Flush gun fairings are rooted in the wing. The tip and flash share one reference.
   lathe(side*3.07,[[-2.33,.123,.066,.075],[-1.74,.139,.192,.173],[-.68,.16,.162,.163],[.67,.158,.02,.021]],skin);
@@ -196,7 +230,7 @@ function builder(model,hostile){
     const rail=([z,y,w,h])=>pt(w*1.01,y+.042,z);
     pipe(rail(glass[j-1]),rail(glass[j]),.037,dark);
    }
-   for(const i of [4,7]){
+   for(const i of model===0?[4,7]:[7]){
     const [z,y,w,h]=glass[i];
     const hoop=a=>pt(Math.sin(a)*w*1.006,y+h*Math.cos(a)*1.006,z);
     for(let j=0;j<12;j++)pipe(hoop(j*.131),hoop((j+1)*.131),.018,0x2d3037);
@@ -213,19 +247,29 @@ function builder(model,hostile){
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
  g.setAttribute('color',new T.Float32BufferAttribute(clr,3));
  g.setAttribute('part',new T.Float32BufferAttribute(kind,1));
- g.setIndex(index);g.computeVertexNormals();return g;
+ g.setIndex(index);
+ // Retain the unscaled atlas coordinates so the engraved seams follow each wing.
+ g.setAttribute('draft',g.attributes.position.clone());
+ g.computeBoundingBox();
+ const {span:width,height,length}=types[model];
+ const scale=new V(width,height,length).divide(g.boundingBox.getSize(new V()));
+ g.scale(...scale.toArray());g.userData.scale=scale.toArray();
+ g.computeVertexNormals();return g;
 }
 export function buildJet(hostile,model,finish,flare){
- const key=hostile?'foe':model;
+ const key=hostile?'foe'+model:model;
  if(!cache.has(key))cache.set(key,{geometry:builder(model,hostile),material:finish(etching(model))});
  const {geometry,material}=cache.get(key),group=new T.Group(),body=new T.Mesh(geometry,material);
  group.userData.model=model;group.add(body);
+ const scale=new V(...geometry.userData.scale);
+ group.userData.scale=scale.toArray();
+ group.userData.tip=new V(spans[model],.055,tips[model]).multiply(scale).toArray();
  body.castShadow=true;body.receiveShadow=true;
  for(const s of [-1,1]){
-  const port=new T.Group();port.name='port'+s;port.position.set(3.07*s,.13,-2.64);group.add(port);
+  const port=new T.Group();port.name='port'+s;port.position.set(3.07*s,.13,-2.64).multiply(scale);group.add(port);
   if(!hostile){
    const lamp=flare(s>0?0x38ffbc:0xff3944,.52);
-   lamp.position.set(s*(spans[model]-.035),.096,tips[model]-.18);group.add(lamp);
+   lamp.position.set(s*(spans[model]-.035),.096,tips[model]-.18).multiply(scale);group.add(lamp);
   }
  }
  return group;

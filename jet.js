@@ -33,7 +33,7 @@ function finish(plates){
  const mat=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,metalness:.6,roughness:.4});
  mat.onBeforeCompile=s=>{
   s.uniforms.alloy={value:alloy};s.uniforms.plates={value:plates};
-  s.vertexShader='attribute float part;varying float tag;varying vec3 localP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalP=position;tag=part;');
+  s.vertexShader='attribute vec3 draft;attribute float part;varying float tag;varying vec3 localP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nlocalP=draft;tag=part;');
   s.fragmentShader='uniform sampler2D alloy,plates;varying vec3 localP;varying float tag;\n'+s.fragmentShader
    .replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
     vec3 q=localP;
@@ -128,7 +128,7 @@ void main(){
 export function engines(plane){
  const jets=[];
  for(const side of [-1,1]){
-  const root=new T.Group();root.position.set(nacelle[plane.userData.model]*side,.015,tail[plane.userData.model]-.125);plane.add(root);
+  const root=new T.Group();root.position.set(nacelle[plane.userData.model]*side,.015,tail[plane.userData.model]-.125).multiply(new T.Vector3(...plane.userData.scale));plane.add(root);
   const uniforms={power:{value:0},clock:{value:0}};
   const jet=new T.Mesh(new T.PlaneGeometry(2.8,1),new T.ShaderMaterial({
    uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,

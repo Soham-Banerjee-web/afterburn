@@ -1,10 +1,11 @@
+import {types} from './airframe.js';
 import {highlands,rockMaterial} from './ecology.js';
 import * as T from './three.lib.js';
 import {batch} from './bay.js';
 import {fleet} from './fleet.js';
 const V=T.Vector3;
 export const zones=['Vesper Bay','Lumen Reach','Pelagic Strait','Verdant Rift'];
-export const planes=['Kestrel','Spectre','Valkyrie'];
+export const planes=types.map(a=>a.name);
 // Landmarks outside the city share its planar reflection pass.
 export function region(scene,gpu,low,uniforms,map){
  const archipelago=new T.Group(),rotors=[],shapes=[],floaters=[];

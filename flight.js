@@ -1,3 +1,4 @@
+import {capacity,mount,rearm} from './stores.js';
 import {circuit} from './race.js';
 import {SoftwareRenderer} from './software.js';
 import * as T from './three.lib.js';
@@ -22,9 +23,10 @@ export class Flight{
   this.player=airframe(false,model);scene.add(this.player);
   this.exhaust=engines(this.player);this.ports=cannonPorts(this.player);
   this.trails=[this.fx.vortex(-1),this.fx.vortex(1)];
-  const prototype=airframe(true);
+  this.rack=mount(this.player);
+  this.station=rearm(scene,this.world);
   this.foes=Array.from({length:5},(_,id)=>{
-   const jet=prototype.clone();scene.add(jet);jet.scale.setScalar(2.15);
+   const jet=airframe(true,id%3);scene.add(jet);
    return {jet,id,ports:cannonPorts(jet),p:jet.position,v:new V(),exhaust:engines(jet),trail:this.fx.trail()};
   });
  }
@@ -35,6 +37,7 @@ export class Flight{
   this.camera.fov=(w<h?70:58)+(this.lens||0);this.camera.updateProjectionMatrix();
  }
  start(free,racing=false,room=null){
+  this.missiles=capacity;this.rack.set(capacity);this.station.reset();
   this.racing=racing;this.room=room;this.course.start(racing);this.gate=0;this.penalty=0;
   this.waitPenalty=0;this.countdown=0;this.nextPacket=0;this.burst=0;
   if(this.rivals)for(const other of this.rivals)this.scene.remove(other.jet);
@@ -62,9 +65,9 @@ export class Flight{
      this.forward=dir(this.yaw);
      continue;
     }
-    const jet=airframe(false,pilot.jet);jet.position.copy(spawn(i));jet.scale.setScalar(free?1:1.6);
+    const jet=airframe(false,pilot.jet);jet.position.copy(spawn(i));
     this.scene.add(jet);
-    this.rivals.push({id:pilot.id,jet,ports:cannonPorts(jet),p:jet.position,v:new V(),hp:100,exhaust:engines(jet),lastBurst:0});
+    this.rivals.push({id:pilot.id,jet,rack:mount(jet),ports:cannonPorts(jet),p:jet.position,v:new V(),hp:100,exhaust:engines(jet),lastBurst:0});
    }
    this.player.position.copy(this.p);this.player.rotation.set(0,-this.yaw,0,'YXZ');
    this.exhaust(this.speed,0);
@@ -77,7 +80,7 @@ export class Flight{
   this.camYaw=this.yaw;this.camPitch=this.pitch;this.crash=null;
   this.forward=dir(this.yaw,this.pitch);
   this.world.splash(null);this.sprayWait=0;
-  this.stunt=null;this.flareCool=0;this.threat=0;this.burstLeft=0;
+  this.stunt=null;this.threat=0;this.burstLeft=0;
   this.nextLaunch=3.2;this.burnUntil=-1;this.decoys=[];
   this.foes.forEach(e=>e.burnUntil=-1);
   this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
@@ -223,7 +226,7 @@ export class Flight{
   this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
   this.exhaust(this.speed,this.time);
   for(let i=0;i<2;i++){
-   const pos=new V((i?1:-1)*[7.26,7.75,7.04][this.model],.055,[3.57,4.48,2.13][this.model]).applyQuaternion(this.player.quaternion).add(this.p);
+   const pos=new V(...this.player.userData.tip);pos.x*=i?1:-1;pos.applyQuaternion(this.player.quaternion).add(this.p);
    const turnLoad=Math.hypot(Math.sin(this.roll),this.stunt?.91:pull*.79)*this.speed/218;
    this.trails[i](pos,clamp((turnLoad-.49)*2.3,0,1),this.player.quaternion,dt);
   }
@@ -299,9 +302,7 @@ export class Flight{
   owner.decoys=[];
  }
  countermeasures(dt,input){
-  this.flareCool=Math.max(0,this.flareCool-dt);
-  if(input.flare&&!this.flareCool){
-   this.flareCool=4.5;
+  if(input.flare){
    this.dispense(this);
    this.room?.send({kind:'flare'});
    this.sound.fx(2600,.48,.85);
@@ -334,12 +335,15 @@ export class Flight{
    this.sound.fx(1300,.19,.92);this.gun=.084;this.heat+=.055;
    if(this.heat>=1)this.jammed=true;
   }
-  if(input.rocket&&this.cool<=0){
+  if(input.rocket&&!this.missiles)this.tell("EMPTY   •   FLY THROUGH CYAN RING",1.3);
+  else if(input.rocket&&this.cool<=0){
    if(this.lock===1){
-    const rail=new V(-4,-.45,0).applyQuaternion(this.player.quaternion).add(this.p);
+    const rail=this.rack.anchors[capacity-this.missiles].getWorldPosition(new V());
+    this.rack.set(--this.missiles);
     this.shoot(rail,this.forward.clone().multiplyScalar(this.room?485+this.speed*.08:730),'missile',target);
     this.room?.send({kind:'launch',to:target.id});
-    this.sound.fx(2400,.82,1.27);this.cool=3.6;
+    this.sound.fx(2400,.82,1.27);this.cool=1.15;
+    if(!this.missiles)this.tell('EMPTY   •   FLY THROUGH CYAN RING',2.1);
    }else if(input.rocket)this.tell('HOLD TARGET IN SIGHT',1.1);
   }
   input.tap=input.rocket=false;
@@ -434,7 +438,7 @@ export class Flight{
   }
   if(this.time>=this.nextPacket&&!this.finish){
    this.nextPacket=this.time+.063;
-   room.send({kind:'frame',data:[...this.p.toArray(),this.yaw,this.pitch,this.roll,this.speed,this.health,this.gate,this.burst]});
+   room.send({kind:'frame',data:[...this.p.toArray(),this.yaw,this.pitch,this.roll,this.speed,this.health,this.gate,this.burst,this.missiles]});
   }
   let best=null,weight=-Infinity;
   for(const e of this.rivals){
@@ -444,7 +448,8 @@ export class Flight{
    }
    const state=room.states.get(e.id);
    if(!state)continue;
-   const [x,y,z,yaw,pitch,bank,speed,hp,gate,burst]=state.data;
+   const [x,y,z,yaw,pitch,bank,speed,hp,gate,burst,ammo]=state.data;
+   e.rack.set(ammo);
    e.v.copy(dir(yaw,pitch)).multiplyScalar(speed);
    const goal=new V(x,y,z).addScaledVector(e.v,Math.min(.14,(performance.now()-state.at)*.001));
    e.p.lerp(goal,1-Math.exp(-dt*22));
@@ -498,6 +503,7 @@ export class Flight{
   this.countermeasures(dt,input);
   if(this.racing&&!this.finish)this.course.step(this);
   if(this.free||this.finish)return;
+  this.station.step(this);
   if(this.room){this.weapons(dt,input);this.ballistics(dt);return}
   if(this.interval>0){
    this.interval-=dt;
