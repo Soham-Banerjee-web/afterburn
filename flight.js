@@ -87,17 +87,36 @@ export class Flight{
   this.nextLaunch=3.2;this.burnUntil=-1;this.decoys=[];
   this.foes.forEach(e=>e.burnUntil=-1);
   this.player.position.copy(this.p);this.player.rotation.set(this.pitch,-this.yaw,this.roll,'YXZ');
+  this.boom=this.player.quaternion.clone();
   this.player.visible=true;this.exhaust(this.speed,this.time);
+ }
+ // Apply pitch around the wing axis. Keep the existing YXZ wire format
+ // for the HUD and remote aircraft, including on vertical crossings.
+ pitchBody(yaw,pitch,bank,amount){
+  const q=new T.Quaternion().setFromEuler(new T.Euler(pitch,-yaw,bank,'YXZ'));
+  q.multiply(new T.Quaternion().setFromAxisAngle(new V(1,0,0),amount));
+  const f=new V(0,0,-1).applyQuaternion(q);
+  const h=Math.hypot(f.x,f.z);
+  this.pitch=Math.atan2(f.y,h);
+  this.yaw=h>1e-8?bearing(f):yaw;
+  const right=new V(1,0,0).applyQuaternion(q);
+  this.roll=Math.atan2(right.dot(new V(0,1,0).applyEuler(new T.Euler(this.pitch,-this.yaw,0,'YXZ'))),
+   right.dot(new V(Math.cos(this.yaw),0,Math.sin(this.yaw))));
  }
  follow(dt){
   // Independent camera boom and gaze. The jet moves across frame before the horizon catches up.
   this.wide=approach(this.wide,this.cameraMode===3?1:0,3.24,dt);
   this.orbit=approach(this.orbit,[0,.72,1.43,0][this.cameraMode],5.2,dt);
-  this.camYaw+=angle(this.yaw-this.camYaw)*(1-Math.exp(-(4.25-this.wide*1.32)*dt));
-  this.camPitch=approach(this.camPitch,this.pitch,5.6,dt);
-  // Follow the entire bank through inversion and take the short path across ±pi.
-  const rollError=angle(this.roll-this.camRoll);
-  this.camRoll=angle(this.camRoll+rollError*(1-Math.exp(-(6.8-1.3*this.wide)*dt)));
+  // Dampen the relative rotation in aircraft space. Euler angles can
+  // jump by pi as the nose crosses vertical even for a smooth loop.
+  const body=this.player.quaternion;
+  const lag=body.clone().invert().multiply(this.boom);
+  lag.x*=Math.exp(-5.6*dt);
+  lag.y*=Math.exp(-(4.25-this.wide*1.32)*dt);
+  lag.z*=Math.exp(-(6.8-1.3*this.wide)*dt);
+  lag.w=Math.sign(lag.w||1)*Math.sqrt(Math.max(0,1-lag.x**2-lag.y**2-lag.z**2));
+  this.boom.copy(body).multiply(lag);
+  this.camRoll=angle(this.roll+2*Math.atan2(lag.z,lag.w));
   this.surge=approach(this.surge,this.boost?1:0,5.6,dt);
   const velocity=clamp((this.speed-218)/135);
   this.lens=approach(this.lens,velocity*6.8+this.surge*2.65+Math.abs(Math.sin(this.roll))*2.75,4.4,dt);
@@ -199,14 +218,13 @@ export class Flight{
    const u=Math.min(1,m.age/m.duration),a=2*Math.PI*u;
    // Ease onto and off the loop. A barrel roll also bends the flight
    // path in two axes, returning to the entry attitude after one turn.
-   if(m.loop)this.pitch=m.pitch+a-.49*Math.sin(a);
+   if(m.loop)this.pitchBody(m.yaw,m.pitch,m.bank,a-.49*Math.sin(a));
    else{
     this.roll=m.bank-m.sign*(a-.69*Math.sin(a));
     this.pitch=m.pitch+.31*Math.sin(a);
     this.yaw=m.yaw+m.sign*.23*(Math.cos(a)-Math.cos(2*a));
    }
    if(u>=1){
-    if(m.loop)this.camPitch-=2*Math.PI;
     this.roll=m.bank;this.pitch=m.pitch;this.yaw=m.yaw;this.stunt=null;
    }
   }else{
@@ -217,7 +235,8 @@ export class Flight{
     this.pitch+=pull*dt*.76;
    }else{
     this.roll+=drive('rollRate',-turn*[1.31,1.22,1.51][this.model],.115);
-    this.pitch+=drive('pitchRate',pull*.60,.095);
+    const step=drive('pitchRate',pull*.60,.095);
+    if(step)this.pitchBody(this.yaw,this.pitch,this.roll,step);
    }
    if(Math.abs(this.roll)>Math.PI)this.roll=angle(this.roll);
    if(Math.abs(this.pitch)>Math.PI){
@@ -533,20 +552,16 @@ export class Flight{
   if(Math.abs(c.fov-desired)>.002){c.fov=desired;c.updateProjectionMatrix()}
   const distance=depth*(1.-tilt*(portrait?.07:.12))*(1.+.1*orbit+.048*this.surge+this.wide*.92);
   const lift=distance*((portrait?.231:.328)+tilt*(.197-.23*orbit)+this.wide*.144);
-  const yawLag=clamp(angle(this.yaw-this.camYaw),-.31,.31)*(1-tilt);
-  const pitchLag=clamp(this.pitch-this.camPitch,-.17,.17)*(1-tilt);
-  const arm=new T.Euler(this.pitch-pitchLag,-this.yaw+yawLag,this.camRoll,'YXZ');
-  const offset=new V(-Math.sin(orbit)*distance,lift,Math.cos(orbit)*distance).applyEuler(arm);
+  const lag=new T.Euler().setFromQuaternion(this.player.quaternion.clone().invert().multiply(this.boom),'YXZ');
+  const sideLag=clamp(lag.y,-.31,.31)*(1-tilt);
+  const upLag=clamp(-lag.x,-.17,.17)*(1-tilt);
+  const arm=this.player.quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(-upLag,sideLag,lag.z,'YXZ')));
+  const offset=new V(-Math.sin(orbit)*distance,lift,Math.cos(orbit)*distance).applyQuaternion(arm);
   c.position.copy(this.p).add(offset);
   c.position.y=Math.max(1.6,c.position.y);
   const shake=this.flash*.032+.0023*this.surge+.0012*Math.abs(this.rollRate);
-  c.up.set(0,1,0).applyEuler(arm);
+  c.up.set(0,1,0).applyQuaternion(arm);
   c.lookAt(this.p.clone().addScaledVector(this.forward,1.45));
-  // Project heading and pitch lag onto the rolled camera's axes.
-  const cs=Math.cos(this.camRoll),sn=Math.sin(this.camRoll);
-  const horizontal=yawLag*Math.cos(this.pitch);
-  const sideLag=horizontal*cs+pitchLag*sn;
-  const upLag=pitchLag*cs-horizontal*sn;
   c.rotateY(-sideLag*(portrait?.36:.69)+Math.cos(t*47)*shake);
   c.rotateX((1-tilt)*((portrait?.12:.19)-this.wide*.061+upLag*.22)+Math.sin(t*53)*shake);
   if(this.crash)this.impactView(c);

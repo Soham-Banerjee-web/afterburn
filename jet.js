@@ -89,59 +89,59 @@ export function cannonPorts(plane){
  });
 }
 export function airframe(hostile=false,model=0){return buildJet(hostile,model,finish,flare)}
-// A local axial billboard integrates the projected glow across the exhaust plume.
-// Narrow shock cells live inside a longer, turbulent mixing layer.
+// Integrate emission between the entry and exit faces of each nozzle-local
+// volume. The plume has depth even when seen directly down its axis.
 const exhaustVS=`
-varying vec2 st;
+varying vec3 entry,eye;
 void main(){
- st=uv;
- vec3 axis=normalize(modelViewMatrix[2].xyz);
- vec3 side=normalize(vec3(-axis.y,axis.x,.000001));
- vec4 p=modelViewMatrix*vec4(0.,0.,uv.y,1.);
- p.xyz+=side*(uv.x-.5)*2.68;
- gl_Position=projectionMatrix*p;
+ entry=position;
+ eye=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz;
+ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
 }`;
 const exhaustFS=`
-varying vec2 st;
-uniform float power,clock;
-float noise(vec2 x){
- vec2 k=floor(x),s=fract(x);s=s*s*(3.-2.*s);
- vec4 h=fract(sin(dot(k,vec2(43.1,91.7))+vec4(0.,43.1,91.7,134.8))*1731.1);
- return mix(mix(h.x,h.y,s.x),mix(h.z,h.w,s.x),s.y);
-}
+varying vec3 entry,eye;
+uniform float power,clock,flatNozzle;
 void main(){
- float t=st.y;
- float a=clock*16.;
- float w=(st.x-.5)*2.68;
- float swirl=noise(vec2(w*4.,t*13.-a));
- float eddy=noise(vec2(w*13.-a*.25,t*21.-a*2.));
- float u=t*(1.+t*(swirl-.5)*.34);
- float pulse=.92+.08*sin(29.*t-2.*clock);
- float radius=.512*(1.-.27*u)*pulse;
- float r=abs(w+(swirl-.5)*.24*u*u)/radius;
- float flame=exp(-r*r*(.92+u*.46));
- float core=exp(-r*r*1.64)*(1.-smoothstep(.078,.42,u));
- float diamond=pow(max(0.,cos(32.*u-1.1+u*u*12.)),3.)*exp(-r*r*3.2);
- float decay=(1.-smoothstep(.13,1.,u))*smoothstep(0.,.033,t);
- float turb=mix(1.,.25+.75*eddy+swirl*.52,u);
- vec3 heat=mix(vec3(.13,.27,1.),vec3(1.,.42,.119),smoothstep(.025,.5,u));
- heat=mix(heat,vec3(1.,.29,.11),smoothstep(.51,.88,u));
- vec3 plume=flame*heat*(.64+power*.39)+core*vec3(.92,1.,1.2);
- plume+=diamond*vec3(.46,.43,.53)*(1.-u)*.86;
- plume+=vec3(.93,.29,.086)*exp(-r*r*3.6)*smoothstep(.16,.51,u);
- plume+=mix(vec3(.09,.12,.4),vec3(.32,.086,.014),smoothstep(.0,.4,u))*exp(-r*r*.34);
- gl_FragColor=vec4(plume*turb,decay*(.76+power*.32));
+ vec3 d=normalize(entry-eye);
+ vec3 edge=mix(vec3(-1.,-1.,0.),vec3(1.),step(vec3(0.),d));
+ vec3 dist=abs(edge-entry)/max(abs(d),vec3(.000001));
+ float span=min(dist.x,min(dist.y,dist.z));
+ vec3 sum=vec3(0.);
+ for(int i=0;i<24;i++){
+  vec3 p=entry+d*(span*((float(i)+.5)/24.));
+  float z=p.z;
+  float wave=30.*z-19.*clock;
+  vec2 xy=p.xy+z*z*.083*vec2(sin(wave),cos(1.47*wave));
+  float cell=z*(4.6+power*3.1+z*1.35)+.022*sin(clock*13.);
+  float phase=abs(fract(cell)-.5)*2.;
+  float r=mix(length(xy),max(abs(xy.x),abs(xy.y)),flatNozzle*(1.-smoothstep(.0,.56,z)));
+  r/=max(.23,.56-.18*z+.032*cos(cell*6.283));
+  float shell=exp(-19.*(r-.79)*(r-.79));
+  float shock=exp(-34.*(r-phase)*(r-phase));
+  float mixLayer=1.+z*(.19*sin(wave+xy.x*16.)+.17*cos(wave*2.1+xy.y*22.));
+  float fade=(1.-smoothstep(.07,1.,z))*mixLayer;
+  vec3 tint=mix(vec3(.76,.32,.30),vec3(.33,.19,.44),smoothstep(.04,.77,z));
+  vec3 light=tint*exp(-1.7*r*r)+vec3(.32,.29,.49)*shell;
+  light+=vec3(1.26,.78,.62)*shock*(1.-.6*z)*exp(-r*r);
+  light+=vec3(1.9,1.52,1.3)*exp(-z*20.-r*r*1.7);
+  sum+=light*fade*(1.-smoothstep(1.15,1.65,r));
+ }
+ vec3 radiance=sum*(span/24.)*mix(.46,.79,power)*(1.+.88*abs(d.z));
+ gl_FragColor=vec4(1.-exp(-radiance),1.);
 }`;
+const plumeBox=new T.BoxGeometry(2,2,1).translate(0,0,.5);
 export function engines(plane){
  const jets=[];
  for(const side of [-1,1]){
   const root=new T.Group();root.position.set(nacelle[plane.userData.model]*side,.015,tail[plane.userData.model]-.125).multiply(new T.Vector3(...plane.userData.scale));plane.add(root);
-  const uniforms={power:{value:0},clock:{value:0}};
-  const jet=new T.Mesh(new T.PlaneGeometry(2.8,1),new T.ShaderMaterial({
-   uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,
+  const uniforms={power:{value:0},clock:{value:0},flatNozzle:{value:plane.userData.model===1?1:0}};
+  const jet=new T.Mesh(plumeBox,new T.ShaderMaterial({
+   uniforms,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
    vertexShader:exhaustVS,fragmentShader:exhaustFS}));
-  jet.material.forceSinglePass=true;jet.userData.plume=true;jet.frustumCulled=false;
-  const hot=flare(0x486cff,2.72),core=flare(0xc0f5ff,1.18),aura=flare(0xff803f,2.5);
+  const flat=plane.userData.model===1;
+  jet.scale.set((flat?1.52:1)*plane.userData.scale[0],(flat?.49:.95)*plane.userData.scale[1],1);
+  jet.userData.plume=true;jet.frustumCulled=false;
+  const hot=flare(0x486cff,2.72),core=flare(0xc0f5ff,1.18),aura=flare(0xba95ff,2.5);
   hot.position.z=.26;core.position.z=.14;
   root.add(jet,hot,core,aura);jets.push({jet,hot,aura,core,side,uniforms});
  }
@@ -149,11 +149,11 @@ export function engines(plane){
   const power=Math.max(0,Math.min(1,(speed-128)/210));
   for(const {jet,hot,aura,core,side,uniforms} of jets){
    const flicker=.971+.018*Math.sin(time*81+side)+.011*Math.sin(time*123);
-   jet.scale.z=(1.66+power*5.84)*flicker;
+   jet.scale.z=(1.75+power*7.85)*flicker;
    uniforms.power.value=power;uniforms.clock.value=time+side*.4;
    core.material.opacity=.67+.33*power;hot.scale.setScalar(1.78+1.57*power);if(plane.userData.model===1){hot.scale.y*=.46;core.scale.y=.62}
    hot.material.opacity=.32+power*.32;
-   aura.position.z=jet.scale.z*.53;aura.material.opacity=.06+.16*power;
+   aura.position.z=jet.scale.z*.53;aura.material.opacity=.025+.065*power;
   }
  };
 }
