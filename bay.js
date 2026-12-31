@@ -1,3 +1,4 @@
+import {district} from './district.js';
 import * as T from './three.lib.js';
 
 // Facade trim, floor lighting and emissive billboards share one batch per district.
@@ -36,10 +37,10 @@ void furnishing(vec3 o,vec3 invRay,vec3 mid,vec3 size,vec3 albedo,inout vec4 hit
  }
 }
 vec3 room(vec3 eye,vec3 outward,vec2 uv,float seed,float roomID,float duskLevel){
- vec3 across=normalize(vec3(-outward.z,0.,outward.x));
+ vec3 across=normalize(vec3(outward.z,0.,-outward.x));
  vec3 ray=vec3(dot(-eye,across),-eye.y,max(.025,dot(eye,outward)));
  vec3 invRay=1./(ray+mix(vec3(-.00001),vec3(.00001),step(vec3(0.),ray)));
- vec3 extent=vec3(8.88,4.23,6.4);
+ vec3 extent=vec3(8.88,4.23,6.4+1.9*fract(seed*7.7));
  vec3 origin=vec3(uv,0.)*extent;
  vec3 wall=(step(vec3(0.),ray)*extent-origin)*invRay;
  float d=min(wall.x,min(wall.y,wall.z));
@@ -75,7 +76,29 @@ vec3 room(vec3 eye,vec3 outward,vec2 uv,float seed,float roomID,float duskLevel)
  }
  surface*=.6+.4*smoothstep(0.,.78,min(p.y+abs(ray.y)*.86,4.25-p.y+abs(ray.y)*.6));
  vec4 nearest=vec4(surface,d);
- if(seed>.46){
+ if(seed<.19){
+  // Hotel suite with a recessed headboard, linen, twin pendants and curtains.
+  furnishing(origin,invRay,vec3(4.44,1.,5.94),vec3(2.84,1.,.18),wood,nearest);
+  furnishing(origin,invRay,vec3(4.44,.44,4.),vec3(2.,.44,1.84),vec3(.86,.81,.72),nearest);
+  furnishing(origin,invRay,vec3(4.44,.91,2.94),vec3(2.01,.07,.74),vec3(.12,.34,.39),nearest);
+  for(int j=0;j<2;j++){
+   float x=1.27+float(j)*6.34;
+   furnishing(origin,invRay,vec3(x,3.38,4.75),vec3(.024,.88,.024),ink,nearest);
+   furnishing(origin,invRay,vec3(x,2.41,4.75),vec3(.35,.26,.35),vec3(1.95,1.46,.92),nearest);
+   furnishing(origin,invRay,vec3(3.43+float(j)*2.,1.02,5.1),vec3(.82,.18,.44),vec3(.98),nearest);
+   furnishing(origin,invRay,vec3(.38+float(j)*8.12,2.1,.48),vec3(.38,2.1,.1),vec3(.42,.32,.28),nearest);
+  }
+ }else if(seed>.8){
+  // Conference suite with a suspended light and six chairs.
+  furnishing(origin,invRay,vec3(4.44,3.53,3.5),vec3(2.5,.075,.29),vec3(1.56,1.83,2.),nearest);
+  furnishing(origin,invRay,vec3(4.44,1.,3.5),vec3(3.1,.1,1.2),wood,nearest);
+  for(int j=0;j<3;j++){
+   float x=2.44+float(j)*2.;
+   furnishing(origin,invRay,vec3(x,.68,2.),vec3(.54,.68,.22),ink,nearest);
+   furnishing(origin,invRay,vec3(x,.88,5.),vec3(.54,.88,.22),ink,nearest);
+   furnishing(origin,invRay,vec3(x,1.14,3.5),vec3(.47,.04,.32),vec3(.75,.85,.9),nearest);
+  }
+ }else if(seed>.46){
   // Long shared desk, pedestal, paired screens and chair backs.
   furnishing(origin,invRay,vec3(4.5,1.04,2.82),vec3(3.25,.073,.71),wood,nearest);
   furnishing(origin,invRay,vec3(4.5,.54,2.82),vec3(.43,.54,.65),ink,nearest);
@@ -99,7 +122,10 @@ vec3 room(vec3 eye,vec3 outward,vec2 uv,float seed,float roomID,float duskLevel)
   furnishing(origin,invRay,vec3(.93,1.37,1.34),vec3(.48,.54,.44),vec3(.079,.33,.17),nearest);
  }
  vec3 lighting=mix(vec3(.29,.38,.49),light*(1.26+.47*roomID),led);
- return nearest.rgb*lighting*(.93-.024*nearest.w);
+ vec3 hitPos=origin+ray*nearest.w;
+ float pool=exp(-.22*dot(hitPos.xz-vec2(4.44,3.4),hitPos.xz-vec2(4.44,3.4)));
+ lighting*=.78+.34*pool+.12*smoothstep(.35,2.6,hitPos.y);
+ return nearest.rgb*lighting*(.96-.024*nearest.w);
 }
 void main(){
  float d=distance(cameraPosition,world);
@@ -156,7 +182,7 @@ void main(){
     float border=min(pane.x,1.-pane.x);
     float mullion=smoothstep(.013,.019,border)*smoothstep(.115,.138,pane.y)*smoothstep(.005,.023,1.-pane.y);
     vec3 steel=vec3(.045,.073,.108)+key*.093+vec3(.17)*step(.085,pane.y)*step(pane.y,.109);
-    float blinds=step(.79,seed)*step(1.24-.67*roomID,pane.y);
+    float blinds=step(.86,fract(seed*6.4))*step(1.24-.67*roomID,pane.y);
     glazing=mix(glazing,vec3(.55,.49,.39)*(.77+.17*sin(st.y*43.)),blinds*.82);
     color=mix(color,mix(steel,glazing,mullion),fine*(1.-smoothstep(235.,660.,d)));
    }
@@ -301,6 +327,7 @@ export function bay(scene,gpu,low,uniforms){
  const palette=[0x70c4de,0xd1a676,0xbc7f88,0x83bbd2,0xffbd69,0xa699df,0xabe4fa];
  function waterfront(side,start,rows,first,cols,scale,phase){
   const b=batch(!gpu),{block,beam,face}=b;
+  const plan=district(cols,rows,start+side*7759);
   const zmid=start-(rows-1)*100,width=cols*191+55;
   const xmid=side*(first+width/2);
   solid(xmid,zmid,width,rows*200,20);
@@ -340,11 +367,13 @@ export function bay(scene,gpu,low,uniforms){
    for(let f=0;f<4;f++)block(side*(first+4),20,z-83+f*50,4,11,3,0xffda9a,2);
    for(let i=0;i<cols;i++){
     let x=side*(first+128+i*191),w=88+rand()*68,l=95+rand()*65;
-    const anchor=(i===1&&j===Math.floor(rows*.45));
+    const tile=plan[j*cols+i],anchor=tile===4;
     const peak=Math.exp(-((j/rows-.48)**2)*9);
-    const h=anchor?scale*1.19:scale*(.19+rand()**1.65*.74)*(.44+.56*peak)*(i===0?.78:1);
+    const h=anchor?scale*1.19:scale*([.055,.24,.47,.81][tile]+rand()*[.046,.23,.26,.23][tile])*(.55+.45*peak)*(i===0?.84:1);
     let hue=palette[Math.floor(rand()*palette.length)],seed=rand()*500;
-    const shape=rand(),cut=shape<.28?.68:shape<.56?.15:0;
+    const shape=tile===3?.1:tile===1?.44:rand(),cut=shape<.28?.68:shape<.56?.15:0;
+    if(tile===1)hue=palette[(j+phase)%2?1:4];
+    if(tile===3){w=111;l=119;hue=phase%2?pink:cyan}
     if(anchor){w=160;l=149;hue=phase?pink:cyan}
     const plinth=30+rand()*36;
     block(x,21,z,177,plinth,184,metal,1,seed);
@@ -356,10 +385,24 @@ export function bay(scene,gpu,low,uniforms){
      const step=h/tiers,shrink=anchor?.9:shape<.45?.96:1;
      block(x,y,z,w,step,l,hue,1,seed,shrink,cut);
      solid(x,z,w,l,y+step,y);
+     if(tile===1)for(const f of [.33,.67]){
+      const taper=1-(1-shrink)*f;
+      block(x,y+step*f,z,w*taper+7,2,l*taper+7,metal,0,0,1,cut);
+     }
      y+=step;w*=shrink;l*=shrink;
      block(x,y-6,z,w+4,9,l+4,graphite,0,0,1,cut);
      if((anchor||shape<.51||t===tiers-1)&&gpu)block(x,y-6,z,w+5,2.4,l+5,hue,2,0,1,cut);
      w*=anchor?.83:.88;l*=anchor?.86:.92;
+    }
+    if(tile===0){
+     // Recessed garden roof, planted beds and walkway lighting.
+     block(x,y+3,z,w,2,l,0x36594a);
+     for(const side of [-1,1]){
+      block(x+side*w*.24,y+5,z,w*.32,3,l*.75,0x233d34);
+      block(x+side*w*.24,y+8,z,w*.29,4,l*.71,0x547450);
+      block(x+side*w*.07,y+5,z,1.3,1,l,0xffd49a,2);
+     }
+     continue;
     }
     block(x,y,z,w*.61,14,l*.62,graphite);
     if(gpu){

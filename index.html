@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#07121f">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha384-nEmxTxCgWAY3B30DkVKxY2ihfY02rVDnx8tYNyT3Ck/7voI5GtgxnSTPxKFwb0d9'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha384-3GWKq+sUZLZ6lA+VFi9vBfZW0dzOKKse69N3QD+0ifSMj9LqFLGANtHSYtxlM/fB'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://0.peerjs.com wss://0.peerjs.com; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Afterburn • Fighter Jet Simulator</title>
 <meta name="description" content="Fly a twin-engine fighter through Vesper Bay and the Kestrel Islands. Take on three waves of enemy jets or explore in free flight. Play with a keyboard or touchscreen.">
 <link rel="icon" href="mark.svg">
 <link rel="preload" as="image" href="art/0.webp">
-<link rel="stylesheet" href="style.css?v=12" integrity="sha384-zpsWqvX43qYs0L95q0zbpqZgQA8foSNX57BKEIgYrFHSjJJ+bgZHvc/Q+bUO/X+g">
+<link rel="stylesheet" href="style.css?v=13" integrity="sha384-zpsWqvX43qYs0L95q0zbpqZgQA8foSNX57BKEIgYrFHSjJJ+bgZHvc/Q+bUO/X+g">
 <link rel="preload" href="art/basalt.webp" as="image">
 <link rel="preload" href="art/canopy.webp" as="image">
 </head>
@@ -83,50 +83,52 @@
 <script type="importmap">
 {
   "imports": {
-    "./contact.js": "./contact.js?v=12",
-    "./atmosphere.js": "./atmosphere.js?v=12",
-    "./cumulus.js": "./cumulus.js?v=12",
-    "./bay.js": "./bay.js?v=12",
-    "./effects.js": "./effects.js?v=12",
-    "./flight.js": "./flight.js?v=12",
-    "./impact.js": "./impact.js?v=12",
-    "./hud.js": "./hud.js?v=12",
-    "./ecology.js": "./ecology.js?v=12",
-    "./airframe.js": "./airframe.js?v=12",
-    "./jet.js": "./jet.js?v=12",
-    "./peer.lib.js": "./peer.lib.js?v=12",
-    "./race.js": "./race.js?v=12",
-    "./fleet.js": "./fleet.js?v=12",
-    "./regions.js": "./regions.js?v=12",
-    "./room.js": "./room.js?v=12",
-    "./software.js": "./software.js?v=12",
-    "./three.lib.js": "./three.lib.js?v=12",
-    "./stores.js": "./stores.js?v=12",
-    "./world.js": "./world.js?v=12"
+    "./district.js": "./district.js?v=13",
+    "./contact.js": "./contact.js?v=13",
+    "./atmosphere.js": "./atmosphere.js?v=13",
+    "./cumulus.js": "./cumulus.js?v=13",
+    "./bay.js": "./bay.js?v=13",
+    "./effects.js": "./effects.js?v=13",
+    "./flight.js": "./flight.js?v=13",
+    "./impact.js": "./impact.js?v=13",
+    "./hud.js": "./hud.js?v=13",
+    "./ecology.js": "./ecology.js?v=13",
+    "./airframe.js": "./airframe.js?v=13",
+    "./jet.js": "./jet.js?v=13",
+    "./peer.lib.js": "./peer.lib.js?v=13",
+    "./race.js": "./race.js?v=13",
+    "./fleet.js": "./fleet.js?v=13",
+    "./regions.js": "./regions.js?v=13",
+    "./room.js": "./room.js?v=13",
+    "./software.js": "./software.js?v=13",
+    "./three.lib.js": "./three.lib.js?v=13",
+    "./stores.js": "./stores.js?v=13",
+    "./world.js": "./world.js?v=13"
   },
   "integrity": {
-    "./contact.js?v=12": "sha384-J20oEXGwjfqCyUH8tkQfFm3v37bTAkkRQc9nrm6ythIPdTqPygxzjiXgvY4cGoBT",
-    "./atmosphere.js?v=12": "sha384-0Z4i07vIRwNUua4qkjT22lfPtzbc2Olj7HpXs48EsGy65yOtJhmK6NqFictzBJxV",
-    "./cumulus.js?v=12": "sha384-ibftF6OkCnnTsaqmLrIBGOoDhTbNjfIxzJPXbYHx8jErhcquE51Nt7atv+D03vDg",
-    "./bay.js?v=12": "sha384-VuTQ0wF3sNFGpVYRIsx6+meGTddgS/pJzzvA3Z5ZomLYbb4sH635epKF12CQcr9Z",
-    "./effects.js?v=12": "sha384-K2+CWVwZIes+6wGvrUAOndBCAnF6j8Y1Za/ACqmRUYzEenAXyC7cQSH0iMzMXFyM",
-    "./flight.js?v=12": "sha384-bhiMPkNRfijPhXxVy94eQO4ceDNDP1aWG1vq6O3oJSXwGrbOPK3FaLr2tw283R8n",
-    "./impact.js?v=12": "sha384-JWUbi6s3n9BGWsIwb5QYdmMz5ZoVkZcChbVAtZK3KDFmvizK6oIGACnqRkv1iqg1",
-    "./hud.js?v=12": "sha384-s9UbBOhWaqFpWFR/NU2wQfWY+PWy/irIYb81gHwfqZvB6s/7ql1m7UDKzW2NXFSX",
-    "./ecology.js?v=12": "sha384-nnwHJ6dMUjufFm1u/5loIt+I5dTug4+/Vx7C64/fgRC13PCZkCV1e/0mjlO01r6t",
-    "./airframe.js?v=12": "sha384-KsaXNsBiiYkzwU8iSntQ+cO280JsPHvHu+pcYcsk3R/A91t/+B9yHFfpqUsyIR+z",
-    "./jet.js?v=12": "sha384-EWOmx2bcKd5vTUdCSL8BX1sK4yA3+dd0E25vI0IHKGAxwFiWfW+Q7Zq4enkCuhWU",
-    "./peer.lib.js?v=12": "sha384-c+Jb/vTtVwhUVor8UDUY/4mwGnc3tPI2kIPVNzLRgYgB2ch3t7IDYELtlBJ8acvX",
-    "./race.js?v=12": "sha384-mGreg3ATE4LyKQINCygOK19/EaDR/zQ+PfuvbwqrE9aIFBxsx7gBuyRh4rbe7YQ2",
-    "./fleet.js?v=12": "sha384-3+NPyc+Y0cQXqa5jfWAb8bck/oO0snxCUhUv8Jk9wisnCpP45HsgziSiGQ7JO8cl",
-    "./regions.js?v=12": "sha384-6lLfkWG5eDQOnFKEk1Fw3F8CCFBw00sPliefsBzb2oI2pn2ZrqL2SK7bKOMrSNQT",
-    "./room.js?v=12": "sha384-zSOBeZhPZKxC4g/E3PAvhMKmHJ92mPLNBxyNdWZGLkVBN+1rHMxVuf4p3BZSoTbi",
-    "./software.js?v=12": "sha384-NJx6JwO8Ky0IWxbaE0tQaqaTB8CaMyjBP3PZHSvFi85EU97E9lQG4dCCpYHHwfpF",
-    "./three.lib.js?v=12": "sha384-FtlwhSRy9AFr1DxsM+WyH2eRf3GZpUbWKBoHRSIHcW09EoFm2UD2s3Ms1uUiQN0h",
-    "./stores.js?v=12": "sha384-loRx/6Mbn5LnwDDG1Ps2Tk7mq2oC6/Ut8navfMkSJMahsMhME4dUnSdB52QtiTV2",
-    "./world.js?v=12": "sha384-6qjqxJfcYE2mIxJX1eLEv1/BAdN5zoOXs6Vf9MsHIUGZ5+4Ihptbb3QY/HU2bWvC"
+    "./district.js?v=13": "sha384-7SQy7LNSlji5ZHTWvlF27bK/XlJHzJQgs1XDvS5D9ZvK35+qReqTdBLraM/crHrz",
+    "./contact.js?v=13": "sha384-J20oEXGwjfqCyUH8tkQfFm3v37bTAkkRQc9nrm6ythIPdTqPygxzjiXgvY4cGoBT",
+    "./atmosphere.js?v=13": "sha384-vrZn+8oZlLljHRNKxNzoKwnL2lRuANChKe912znyLjgahEc5oT+jZyhMJsbh4r+E",
+    "./cumulus.js?v=13": "sha384-da1ULYm1wGB4Z1W0EhvUgDpnSD9c+8aabDJvgIoOl5FiPkqWi4Sht68wC+4SvSpT",
+    "./bay.js?v=13": "sha384-eRnYEylMzoST8Bci/IhypgLVRx/GdLUJCMG61CRwOjQ8uIzlhZdFNtJMxxhTsg+V",
+    "./effects.js?v=13": "sha384-K2+CWVwZIes+6wGvrUAOndBCAnF6j8Y1Za/ACqmRUYzEenAXyC7cQSH0iMzMXFyM",
+    "./flight.js?v=13": "sha384-bhiMPkNRfijPhXxVy94eQO4ceDNDP1aWG1vq6O3oJSXwGrbOPK3FaLr2tw283R8n",
+    "./impact.js?v=13": "sha384-JWUbi6s3n9BGWsIwb5QYdmMz5ZoVkZcChbVAtZK3KDFmvizK6oIGACnqRkv1iqg1",
+    "./hud.js?v=13": "sha384-s9UbBOhWaqFpWFR/NU2wQfWY+PWy/irIYb81gHwfqZvB6s/7ql1m7UDKzW2NXFSX",
+    "./ecology.js?v=13": "sha384-nnwHJ6dMUjufFm1u/5loIt+I5dTug4+/Vx7C64/fgRC13PCZkCV1e/0mjlO01r6t",
+    "./airframe.js?v=13": "sha384-KsaXNsBiiYkzwU8iSntQ+cO280JsPHvHu+pcYcsk3R/A91t/+B9yHFfpqUsyIR+z",
+    "./jet.js?v=13": "sha384-EWOmx2bcKd5vTUdCSL8BX1sK4yA3+dd0E25vI0IHKGAxwFiWfW+Q7Zq4enkCuhWU",
+    "./peer.lib.js?v=13": "sha384-c+Jb/vTtVwhUVor8UDUY/4mwGnc3tPI2kIPVNzLRgYgB2ch3t7IDYELtlBJ8acvX",
+    "./race.js?v=13": "sha384-mGreg3ATE4LyKQINCygOK19/EaDR/zQ+PfuvbwqrE9aIFBxsx7gBuyRh4rbe7YQ2",
+    "./fleet.js?v=13": "sha384-3+NPyc+Y0cQXqa5jfWAb8bck/oO0snxCUhUv8Jk9wisnCpP45HsgziSiGQ7JO8cl",
+    "./regions.js?v=13": "sha384-6lLfkWG5eDQOnFKEk1Fw3F8CCFBw00sPliefsBzb2oI2pn2ZrqL2SK7bKOMrSNQT",
+    "./room.js?v=13": "sha384-RaRzTz51a4BVoAO1T1mG2bFQ8SThUMl9fjbC15kfmczsmvC2LxIxOD0E83ZDIeJX",
+    "./software.js?v=13": "sha384-NJx6JwO8Ky0IWxbaE0tQaqaTB8CaMyjBP3PZHSvFi85EU97E9lQG4dCCpYHHwfpF",
+    "./three.lib.js?v=13": "sha384-FtlwhSRy9AFr1DxsM+WyH2eRf3GZpUbWKBoHRSIHcW09EoFm2UD2s3Ms1uUiQN0h",
+    "./stores.js?v=13": "sha384-loRx/6Mbn5LnwDDG1Ps2Tk7mq2oC6/Ut8navfMkSJMahsMhME4dUnSdB52QtiTV2",
+    "./world.js?v=13": "sha384-6qjqxJfcYE2mIxJX1eLEv1/BAdN5zoOXs6Vf9MsHIUGZ5+4Ihptbb3QY/HU2bWvC"
   }
 }
 </script>
-<script type="module" src="game.js?v=12" integrity="sha384-YjxIlN+HUifK6DA++xUwdqj0qjvSgxiz83k1I8fPZ5aidlYaCG8K0zM7DCmqnaIL"></script>
+<script type="module" src="game.js?v=13" integrity="sha384-I1KI/RgcSanTNoNBpH1Hj5RLiTGgx6jncTPJks9bEWnd6sbY91pjSyitXegojaYz"></script>
 </body></html>

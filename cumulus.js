@@ -108,7 +108,11 @@ void main(){
  float opacity=(1.-transmit)*(1.-smoothstep(10400.,16300.,range));
  vec4 view=projectionMatrix*viewMatrix*vec4(cameraPosition+ray*first,1.);
  gl_FragDepth=clamp(.5+.5*view.z/view.w,0.,1.);
+ #ifdef OCCLUSION
+ gl_FragColor=vec4(vec3(1.),opacity);
+ #else
  gl_FragColor=vec4(mix(sum/max(.001,1.-transmit),haze,.43*smoothstep(1700.,13800.,range)),opacity);
+ #endif
 }`;
 export function towers(scene,uniforms,low,map){
  const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.BackSide,depthWrite:false,transparent:true,
@@ -123,7 +127,7 @@ export function towers(scene,uniforms,low,map){
   m.scale.set(w,h,w*(.74+.21*Math.sin(4*j)));
   m.rotation.y=.62*Math.sin(j*2.71);
   const y=(map===0?730:map===2?175:400)+h*.45+(j===3||j===4?580:0);
-  m.position.set(x,y,z);m.renderOrder=-70;
+  m.position.set(x,y,z);m.renderOrder=-70;m.userData.cloudTower=true;
   scene.add(m);list.push({m,x,z,wind:7+2*(j%5)});
  }
  return (p,t)=>{
