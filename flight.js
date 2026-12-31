@@ -95,7 +95,9 @@ export class Flight{
   this.orbit=approach(this.orbit,[0,.72,1.43,0][this.cameraMode],5.2,dt);
   this.camYaw+=angle(this.yaw-this.camYaw)*(1-Math.exp(-(4.25-this.wide*1.32)*dt));
   this.camPitch=approach(this.camPitch,this.pitch,5.6,dt);
-  this.camRoll=approach(this.camRoll,Math.sin(this.roll)*(.58-.26*this.wide),3.15,dt);
+  // Follow the entire bank through inversion and take the short path across ±pi.
+  const rollError=angle(this.roll-this.camRoll);
+  this.camRoll=angle(this.camRoll+rollError*(1-Math.exp(-(6.8-1.3*this.wide)*dt)));
   this.surge=approach(this.surge,this.boost?1:0,5.6,dt);
   const velocity=clamp((this.speed-218)/135);
   this.lens=approach(this.lens,velocity*6.8+this.surge*2.65+Math.abs(Math.sin(this.roll))*2.75,4.4,dt);
@@ -160,7 +162,7 @@ export class Flight{
   const {keys,x,y}=input,held=(...codes)=>codes.some(k=>keys.has(k));
   const shape=v=>{
    const a=Math.max(0,(Math.abs(v)-.038)/.962);
-   return Math.sign(v)*a*(.58+.42*a);
+   return Math.sign(v)*a*(.32+.68*a*a);
   };
   let turn=clamp(shape(x)+held('ArrowRight','KeyD')-held('ArrowLeft','KeyA'));
   let pull=clamp(shape(y)+held('ArrowUp','KeyW')-held('ArrowDown','KeyS'));
@@ -184,7 +186,10 @@ export class Flight{
   // Exponential actuator response, integrated analytically for equal handling at 30/60/120 Hz.
   // A released stick damps angular velocity only. No bank or pitch target in manual flight.
   const drive=(key,rate,tau)=>{
-   const v=this[key],next=approach(v,rate,1/tau,dt);
+   const v=this[key];
+   // Brake quickly on release or reversal without snapping to a new attitude.
+   if(!rate||v*rate<0||Math.abs(rate)<Math.abs(v))tau=.042;
+   const next=approach(v,rate,1/tau,dt);
    this[key]=!rate&&Math.abs(next)<.0003?0:next;
    return rate*dt+(v-this[key])*tau;
   };
@@ -211,8 +216,8 @@ export class Flight{
     this.roll+=angle(target-this.roll)*(1-Math.exp(-4.65*dt));
     this.pitch+=pull*dt*.76;
    }else{
-    this.roll+=drive('rollRate',-turn*[1.54,1.43,1.78][this.model],.081);
-    this.pitch+=drive('pitchRate',pull*.72,.065);
+    this.roll+=drive('rollRate',-turn*[1.31,1.22,1.51][this.model],.115);
+    this.pitch+=drive('pitchRate',pull*.60,.095);
    }
    if(Math.abs(this.roll)>Math.PI)this.roll=angle(this.roll);
    if(Math.abs(this.pitch)>Math.PI){
@@ -220,7 +225,7 @@ export class Flight{
     this.pitch+=delta;this.camPitch+=delta;
    }
    const bankTurn=Math.sin(this.roll)*Math.min(1,1.2*Math.abs(Math.cos(this.pitch)));
-   this.yaw-=[1,.89,1.18][this.model]*bankTurn*dt*(.82+68/this.speed);
+   this.yaw-=[1,.89,1.18][this.model]*bankTurn*dt*(.82+68/this.speed)*(this.tracking?1:.84);
   }
   this.forward=dir(this.yaw,this.pitch);
   const from=this.p.clone(),previous=this.player.quaternion.clone();
@@ -537,8 +542,13 @@ export class Flight{
   const shake=this.flash*.032+.0023*this.surge+.0012*Math.abs(this.rollRate);
   c.up.set(0,1,0).applyEuler(arm);
   c.lookAt(this.p.clone().addScaledVector(this.forward,1.45));
-  c.rotateY(-yawLag*(portrait?.36:.69)+Math.cos(t*47)*shake);
-  c.rotateX((1-tilt)*((portrait?.12:.19)-this.wide*.061+pitchLag*.22)+Math.sin(t*53)*shake);
+  // Project heading and pitch lag onto the rolled camera's axes.
+  const cs=Math.cos(this.camRoll),sn=Math.sin(this.camRoll);
+  const horizontal=yawLag*Math.cos(this.pitch);
+  const sideLag=horizontal*cs+pitchLag*sn;
+  const upLag=pitchLag*cs-horizontal*sn;
+  c.rotateY(-sideLag*(portrait?.36:.69)+Math.cos(t*47)*shake);
+  c.rotateX((1-tilt)*((portrait?.12:.19)-this.wide*.061+upLag*.22)+Math.sin(t*53)*shake);
   if(this.crash)this.impactView(c);
   this.world.weather?.(this.renderer,c,this.time);
   this.renderer.render(this.scene,c);
